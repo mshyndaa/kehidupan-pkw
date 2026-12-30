@@ -21,6 +21,7 @@ PKW.events = [
  e('🤧','Musim Flu Kantor','Satu lantai tumbang, -1 hati.','heart',-1),
  e('🌙','Bukber Akbar','Patungan bukber.','money',-500000),
  e('💳','SHU Koperasi','Sisa hasil usaha dibagikan.','money',1000000),
+ e('🌋','Gempa Bumi','Jakarta diguncang gempa! Semua pemain -1 hati.','heart',-1),
  e('🧾','Tagihan PBB','Bayar PBB untuk tiap properti.','perProperty',-300000)
 ];
 })();

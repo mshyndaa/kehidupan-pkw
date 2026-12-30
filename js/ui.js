@@ -353,9 +353,24 @@ const clock = ms => { const s = Math.max(0,Math.floor(ms/1000)), h = Math.floor(
 function tick(){
   if(!state?.game) return;
   drawLimit();
+  tickWaiting();
   $('#timer').textContent = '⏱️ '+clock(state.game.over ? state.elapsed : Date.now()-startedAt);
 }
 setInterval(tick, 1000);
+// bunyi detak untuk yang sedang menunggu pemain lain mengambil keputusan
+function tickWaiting(){
+  const g = state.game, decider = g.pending?.type==='approval' ? g.pending.by : g.current;
+  if(g.over || !state.deadline || state.you===decider || state.auto===g.current) return;
+  const left = Math.ceil((state.deadline-Date.now())/1000);
+  if(left>0 && left<=state.options.turnTime) play(left<=10 ? 'hurry' : 'tick');
+}
+// gempa: layar papan berguncang dan bergemuruh
+function quake(){
+  play('quake');
+  if(calm.matches) return;
+  const shake = Array.from({length:18}, (_,i)=>({translate: i===17 ? '0 0' : `${(i%2?1:-1)*(18-i)}px ${(i%3-1)*(18-i)/2}px`}));
+  $('#stage').animate(shake, {duration:1400});
+}
 // sisa waktu giliran; tambahan waktu animasi tidak ikut ditampilkan
 function drawLimit(){
   const box = $('#limit');
@@ -553,27 +568,61 @@ function banner(t){
   const b = $('#banner'); b.textContent = t; b.hidden = false;
   clearTimeout(banner.t); banner.t = setTimeout(()=>b.hidden=true, 1600);
 }
-// layar pilih pekerjaan di awal game
+// modal keputusan: semua pemain melihat, hanya yang berhak yang bisa memilih
 function drawPicker(){
-  const g = state.game, box = $('#picker');
-  const turn = state.players[g.current];
-  const can = g.pending?.type==='offer' && !g.over && (state.you===g.current || (state.you===state.lead && !turn.online));
-  box.hidden = !can;
-  if(!can) return box.replaceChildren();
-  const grid = el('div','jobs'), step = g.step;
-  g.pending.options.forEach((o,i)=>{
-    const cardEl = el('div','job'), j = PKW.jobs.find(j=>o.label.startsWith(`${j.icon} ${j.name} —`));
-    // langsung ditutup, tidak menunggu pion selesai berjalan; dibuka lagi kalau perintahnya gagal terkirim
-    cardEl.append(button(o.label, async()=>{ box.hidden = true; if(!await act('choose',i,step)) box.hidden = false; }, o.hint));
-    if(j){
-      const more = button('ℹ️ Info', ()=>info('job', j.id)); more.className = 'quiet small';
-      cardEl.append(more);
+  const g = state.game, box = $('#picker'), p = g.pending;
+  box.hidden = !p || g.over;
+  if(box.hidden){ delete box.dataset.step; return box.replaceChildren(); }
+  const turn = state.players[g.current], step = g.step;
+  const mine = state.you===g.current, cover = state.you===state.lead && !turn.online;
+  const owner = p.type==='approval' ? state.players[p.by] : null;
+  const decider = owner || turn;
+  const can = i => owner ? state.you===p.by || (i===1 && (mine || cover)) : mine || cover;
+  // langsung ditutup, tidak menunggu pion selesai berjalan; dibuka lagi kalau perintahnya gagal terkirim
+  const choice = (o,i)=>{
+    const b = button(o.label, async()=>{ box.hidden = true; if(!await act('choose',i,step)) box.hidden = false; }, o.hint);
+    b.disabled = !can(i); return b;
+  };
+  const sheet = el('div','sheet'); sheet.setAttribute('role','dialog'); sheet.setAttribute('aria-label', p.title);
+  // animasi muncul hanya untuk keputusan baru, bukan setiap pembaruan keadaan
+  const fresh = box.dataset.step!==String(step); box.dataset.step = step;
+  if(fresh) sheet.classList.add('new');
+  const limit = el('p','limit'); limit.id = 'limit';
+  sheet.append(avatar(turn.look,true), el('p','meta', mine ? 'Giliranmu!' : `Giliran ${turn.name}`), limit);
+  if(p.type==='offer'){
+    sheet.classList.add('wide');
+    const grid = el('div','jobs');
+    p.options.forEach((o,i)=>{
+      const cardEl = el('div','job'), j = PKW.jobs.find(j=>o.label.startsWith(`${j.icon} ${j.name} —`));
+      cardEl.append(choice(o,i));
+      if(j){
+        const more = button('ℹ️ Info', ()=>info('job', j.id)); more.className = 'quiet small';
+        cardEl.append(more);
+      }
+      grid.append(cardEl);
+    });
+    sheet.append(el('h2',null,p.title), grid);
+  } else {
+    if(g.dice) sheet.append(diceRow(g.dice));
+    if(g.log[0]) sheet.append(el('p','news',g.log[0]));
+    if(p.type==='card'){
+      const deck = DECKS[p.deck], card = el('div','drawn '+p.deck+(fresh?' flip':''));
+      const at = p.title.indexOf(': ');
+      card.append(el('span','ic',deck.icon), el('small',null,deck.name), el('b',null,p.title.slice(0,at)), el('p',null,p.title.slice(at+2)));
+      sheet.append(card);
+    } else {
+      const more = button('ℹ️ Lihat info kotak', ()=>info('tile', turn.pos)); more.className = 'quiet small';
+      sheet.append(el('h3',null,p.title), more);
     }
-    grid.append(cardEl);
-  });
-  const sheet = el('div','sheet'); sheet.setAttribute('role','dialog'); sheet.setAttribute('aria-label', g.pending.title);
-  sheet.append(el('span','badge','💼'), el('p','meta', state.you===g.current ? 'Pilih satu' : `Pilihkan untuk ${turn.name}`),
-    el('h2',null, g.pending.title), grid);
+    const list = el('div','options');
+    if(!owner) p.options.forEach((o,i)=>list.append(choice(o,i)));
+    else if(state.you===p.by) p.options.forEach((o,i)=>list.append(choice(o,i)));
+    else if(mine || cover){ const b = choice(p.options[1],1); b.textContent = 'Batalkan pengajuan'; list.append(b); }
+    sheet.append(list);
+  }
+  if(owner && state.you!==p.by) sheet.append(el('p','meta',`Menunggu persetujuan ${owner.name}${owner.online?'':' (terputus)'}...`));
+  else if(!owner && cover && !mine) sheet.append(el('p','meta',`${turn.name} terputus, kamu bisa pilihkan.`));
+  else if(!can(0)) sheet.append(el('p','meta', decider.online ? `Menunggu ${decider.name} memilih...` : `${turn.name} terputus. Menunggu host.`));
   box.replaceChildren(sheet);
 }
 function renderGame(){
@@ -589,7 +638,8 @@ function renderGame(){
 async function draw(mine){
   clearTimeout(autoEnd);
   $('#wardrobe').close(); $('#roomset').close();
-  if(state.game.pending?.type!=='offer') $('#picker').hidden = true;
+  // modal lama tidak boleh tetap bisa diklik selagi animasi keadaan baru diputar
+  if($('#picker').dataset.step!==String(state.game.step)) $('#picker').hidden = true;
   const first = !shown || shown.code!==state.code || tokens.length!==state.players.length;
   show('game');
   if(first) buildBoard();
@@ -624,7 +674,10 @@ async function draw(mine){
   tick();
   drawLimit();
   $('#finish').hidden = !!g.months || g.over || !(state.you===0 || (state.you===state.lead && !state.players[0].online));
-  if(g.event && prev && prev.game.month!==g.month) banner(`${g.event.icon} ${g.event.title}`);
+  if(g.event && prev && prev.game.month!==g.month){
+    banner(`${g.event.icon} ${g.event.title}`);
+    if(g.event.icon==='🌋') quake();
+  }
   // beri tahu saat giliran sampai ke pemain ini
   const started = g.phase==='roll' && (!prev || prev.game.phase!=='roll' || prev.game.current!==g.current);
   if(!g.over && started && state.you===g.current){
@@ -664,54 +717,30 @@ function drawCenter(prev){
     return;
   }
   stage.append(avatar(turn.look,true), el('h2',null, mine ? 'Giliranmu!' : `Giliran ${turn.name}`));
+  if(g.pending) return; // keputusan ditampilkan di modal (drawPicker)
   const limit = el('p','limit'); limit.id = 'limit'; limit.title = 'Kalau waktu habis, giliran dijalankan auto pilot';
   stage.append(limit);
   if(g.dice) stage.append(diceRow(g.dice));
   if(g.phase==='act' && g.log[0]) stage.append(el('p','news',g.log[0]));
-  if(g.pending?.type==='card'){
-    const deck = DECKS[g.pending.deck];
-    const fresh = !prev || prev.game.pending?.title!==g.pending.title;
-    const card = el('div','drawn '+g.pending.deck+(fresh?' flip':''));
-    const cut = g.pending.title.indexOf(': ');
-    card.append(el('span','ic',deck.icon), el('small',null,deck.name), el('b',null,g.pending.title.slice(0,cut)), el('p',null,g.pending.title.slice(cut+2)));
-    stage.append(card);
-  } else if(g.pending && g.pending.type!=='offer'){
-    const more = button('ℹ️ Lihat info kotak', ()=>info('tile', turn.pos)); more.className = 'quiet small';
-    stage.append(el('h3',null,g.pending.title), more);
-  }
   const list = el('div','options');
   // tombol dikunci setelah diklik supaya tidak terkirim dua kali
-  const once = (type,i) => async()=>{ list.classList.add('sent'); await act(type,i,g.step); setTimeout(()=>list.classList.remove('sent'), 600); };
-  if(g.pending?.type==='approval'){
-    const owner = state.players[g.pending.by];
-    if(state.you===g.pending.by) g.pending.options.forEach((o,i)=>list.append(button(o.label, once('choose',i))));
-    else {
-      stage.append(el('p','meta',`Menunggu persetujuan ${owner.name}${owner.online?'':' (terputus)'}...`));
-      if(mine || cover) list.append(button('Batalkan pengajuan', once('choose',1)));
-    }
-    stage.append(list);
-  }
-  else if(!mine && !cover) stage.append(el('p','meta', turn.online ? 'Menunggu...' : `${turn.name} terputus. Menunggu host.`));
+  const once = type => async()=>{ list.classList.add('sent'); await act(type,undefined,g.step); setTimeout(()=>list.classList.remove('sent'), 600); };
+  if(!mine && !cover) stage.append(el('p','meta', turn.online ? 'Menunggu...' : `${turn.name} terputus. Menunggu host.`));
   else {
     if(cover) stage.append(el('p','meta',`${turn.name} terputus, kamu bisa jalankan gilirannya.`));
-    if(g.pending?.type==='offer'){ /* dipilih lewat layar tawaran kerja */ }
-    else if(g.pending) g.pending.options.forEach((o,i)=>list.append(button(o.label, once('choose',i), o.hint)));
-    else {
-      const b = g.phase==='roll' ? button('🎲 Lempar dadu', once('roll')) : button(g.again ? '🎲 Dadu kembar! Lempar lagi ➜' : 'Selesai giliran ➜', once('end'));
-      b.className = 'main'; list.append(b);
-      // tidak ada yang perlu diputuskan: giliran selesai sendiri
-      if(g.phase==='act' && mine){ b.classList.add('countdown'); // ditunda selama kartu info terbuka, supaya sempat membaca atau menjual properti
-        const auto = () => { if($('#info').open) autoEnd = setTimeout(auto, 1000); else once('end')(); };
-        autoEnd = setTimeout(auto, 4000); }
+    const b = g.phase==='roll' ? button('🎲 Lempar dadu', once('roll')) : button(g.again ? '🎲 Dadu kembar! Lempar lagi ➜' : 'Selesai giliran ➜', once('end'));
+    b.className = 'main'; list.append(b);
+    // tidak ada yang perlu diputuskan: giliran selesai sendiri
+    if(g.phase==='act' && mine){ b.classList.add('countdown'); // ditunda selama kartu info terbuka, supaya sempat membaca atau menjual properti
+      const auto = () => { if($('#info').open) autoEnd = setTimeout(auto, 1000); else once('end')(); };
+      autoEnd = setTimeout(auto, 4000); }
+    // setelah dadu kembar, dadunya langsung dilempar lagi tanpa perlu diklik
+    if(g.phase==='roll' && mine && g.log[0]?.includes('Dadu kembar!')){
+      list.classList.add('sent');
+      const again = () => { if($('#info').open) autoEnd = setTimeout(again, 1000); else once('roll')(); };
+      autoEnd = setTimeout(again, 900);
     }
     stage.append(list);
-  }
-  // pertanyaan dan pilihannya dikumpulkan dalam satu kartu
-  const question = stage.querySelector(':scope>h3');
-  if(question){
-    const ask = el('div','ask'), rest = [];
-    for(let n=question; n; n=n.nextSibling) rest.push(n);
-    ask.append(...rest); stage.append(ask);
   }
 }
 
@@ -749,7 +778,29 @@ function drawPlayers(prev){
   $('#me').replaceChildren(...cards.filter((c,n)=>n===state.you));
   $('#hand').replaceChildren(...Object.entries(g.owned).filter(([,o])=>o.owner===state.you).map(([id,o])=>handCard(id,o)));
   if(prev) state.players.forEach((p,n)=>{ const diff = p.money - prev.players[n].money; if(diff) floatMoney(cards[n], diff); });
-  $('#log').replaceChildren(...g.log.map(t=>el('li',null,t)));
+  drawLog();
+}
+// riwayat dikelompokkan per bulan, tiap baris diberi ikon dan warna pemainnya
+function drawLog(){
+  const g = state.game, out = [];
+  let month = g.month, rows = [];
+  const flush = () => { if(rows.length) out.push(el('li','month',`📅 Bulan ${month}`), ...rows); rows = []; };
+  for(const text of g.log){
+    const next = text.match(/Masuk bulan (\d+)/);
+    if(next){ flush(); month = next[1]-1; continue; }
+    let icon = text.match(/^(\p{Extended_Pictographic}\uFE0F?)\s*/u), body = text;
+    if(icon){ body = text.slice(icon[0].length); icon = icon[1]; }
+    else icon = /bayar/.test(text) ? '💸' : /dapat/.test(text) ? '💰' : /naik level|naik ke level/.test(text) ? '⬆️' : /naik /.test(text) ? '🚆' : /membeli|beli /.test(text) ? '🏠' : '•';
+    // nama terpanjang dulu, supaya "Ani" tidak menyerobot "Anita"
+    const who = [...state.players].sort((a,b)=>b.name.length-a.name.length).find(p=>body===p.name || [' ',':',','].some(c=>body.startsWith(p.name+c)));
+    const row = el('li', icon==='🎲' ? 'roll' : ''), line = el('span');
+    if(who){ row.style.setProperty('--owner', who.look.color); line.append(el('b','who-name',who.name)); body = body.slice(who.name.length); }
+    body.split(/(Rp[\d.,]+ jt)/).forEach((part,i)=> line.append(i%2 ? el('b','cash',part) : part));
+    row.append(el('span','ic',icon), line);
+    rows.push(row);
+  }
+  flush();
+  $('#log').replaceChildren(...out);
 }
 
 new ResizeObserver(()=>{ if(shown && tiles.length) placeTokens(shown.players); }).observe($('#board'));

@@ -26,6 +26,10 @@ const SOUNDS = {
   // dadu berderak, makin lama makin jarang
   dice(){ for(let i=0, at=0; i<12; i++, at+=.04+i*.008) tone(180+Math.random()*420, at, .05, 'square', .09); },
   double(){ [659, 880, 1047, 1319].forEach((f,i)=>tone(f, i*.09, .28, 'square', .08)); },
+  // detak jam selagi menunggu pemain lain; lebih nyaring saat waktunya hampir habis
+  tick(){ tone(1200, 0, .05, 'sine', .05); },
+  hurry(){ tone(1500, 0, .06, 'square', .06); tone(1100, .25, .06, 'square', .05); },
+  quake(){ for(let i=0;i<26;i++) tone(40+Math.random()*50, i*.05, .16, 'sawtooth', .16); },
   // satu langkah pion
   step(){ tone(330, 0, .09, 'triangle', .09); }
 };

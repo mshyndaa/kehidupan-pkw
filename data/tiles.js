@@ -13,7 +13,7 @@ PKW.tiles = [
  p('pm'), card('nasib'), st('lrt','LRT Bekasi Barat'), p('tp'),
  {type:'rest', name:'Coffee Break'},
  p('somer'), {type:'hospital', name:'RSPI'}, p('gh'), p('casa'), st('mrt','MRT Bundaran HI'),
- p('pc'), card('wild'), p('g8'), p('k88'),
+ p('pc'), {type:'hr', name:'HR Career'}, p('g8'), p('k88'),
  {type:'boss', name:'Dipanggil Atasan'},
  p('ptow'), card('penalti'), st('lrt','LRT Kuningan'), p('blokm'), st('krl','KRL Manggarai'),
  card('tugas'), p('gc'), {type:'fee', name:'Pajak PPh 21', amount:1500000}, p('kokas')

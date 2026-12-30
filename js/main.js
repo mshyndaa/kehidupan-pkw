@@ -7,6 +7,7 @@ import '../data/transit.js';
 import '../data/tiles.js';
 import '../data/looks.js';
 import './avatar.js';
+import './sky.js';
 
 // custom.js dibuat oleh server saat diminta, jadi tidak ikut dibundel
 const custom = document.createElement('script');
