@@ -64,6 +64,16 @@ PKW.cards = [
  c('penalti','Brosur Salah Harga','Kurang satu nol. Cetak ulang pakai uangmu.','money',-750000,'design'),
  c('wild','Maintenance Fee Naik','Pemilik properti panen.','perProperty',500000),
  c('wild','Site Visit Dadakan','Bos mau lihat proyek sekarang. Maju 4 kotak.','move',4),
- c('wild','Halal Bihalal','Angpao untuk anak-anak teman kantor.','payEach',300000)
+ c('wild','Halal Bihalal','Angpao untuk anak-anak teman kantor.','payEach',300000),
+ c('nasib','Appraisal Bagus','Nilai kinerjamu A. Ada insentif.','money',2500000),
+ c('nasib','Jualan Risol','Sampingan di pantry laris manis.','collectEach',250000),
+ c('nasib','Salah Kirim ke Grup Bos','Stiker itu seharusnya bukan untuk dia.','heart',-1),
+ c('tugas','Printer Rusak','Kamu yang terakhir pakai, katanya.','money',-500000,'it'),
+ c('tugas','Zoom 3 Jam','Seharusnya bisa lewat email.','skip',0),
+ c('tugas','Event Imlek','Dekor lobi sukses. Bonus tim cair.','money',1250000,'event'),
+ c('penalti','Parkir Sembarangan','Ban digembok.','money',-500000,'security'),
+ c('wild','Office Romance','Ketahuan makan berdua. Traktir semua biar diam.','payEach',400000),
+ c('wild','Menang Lomba 17-an','Juara tarik tambang antar divisi.','collectEach',400000),
+ c('wild','Ojol Salah Alamat','Kamu diantar mundur sampai HR.','goto','hr')
 ];
 })();

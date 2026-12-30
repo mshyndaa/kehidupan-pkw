@@ -27,7 +27,7 @@ async function call(action, body){
   }catch{ toast('Tidak bisa menghubungi server.'); }
 }
 // step = nomor langkah layar tempat tombol itu dibuat
-const act = (type, index, step) => call('action', {...session, type, index, step});
+const act = (type, index, step, extra) => call('action', {...session, type, index, step, ...extra});
 
 // ---------- halaman awal: nama & tampilan ----------
 const L = PKW.looks;
@@ -124,7 +124,7 @@ function enterRoom(s){
 }
 const info = (kind, id) => openInfo(state, kind, id, sell(state.game?.step));
 const sell = step => id => { $('#info').close(); call('action', {...session, type:'sell', id, step}); };
-function disconnect(){ $('#info').close(); $('#confirm').close(); $('#roomset').close(); stream?.close(); clearTimeout(retry); resetGame(); session=null; sessionStorage.removeItem('pkw'); }
+function disconnect(){ $('#fun').replaceChildren(); $('#info').close(); $('#confirm').close(); $('#roomset').close(); stream?.close(); clearTimeout(retry); resetGame(); session=null; sessionStorage.removeItem('pkw'); }
 function leave(){
   if(session) localStorage.removeItem('pkw:'+session.code);
   disconnect();
@@ -172,6 +172,7 @@ function connect(){
     if(state.game) startedAt = Date.now()-state.elapsed;
     state.deadline = state.timeLeft===null ? null : Date.now()+state.timeLeft;
     state.game ? renderGame() : renderLobby(); };
+  stream.addEventListener('react', e => bubble(JSON.parse(e.data)));
   stream.onerror = () => { if(stream.readyState===EventSource.CLOSED) recover(); };
 }
 // sambungan putus: keluar hanya kalau server memastikan room-nya sudah tidak ada
@@ -284,7 +285,8 @@ function drawSummary(){
     o.finish==='target' ? ['🎯', `Target ${rp(o.target)}`, 'Target kekayaan'] : ['⏳', o.months ? `${o.months} bulan` : 'Tanpa batas', 'Lama game'],
     ['💰', rp(o.startMoney), 'Uang awal'],
     ['⏱️', `${o.turnTime} dtk/giliran`, 'Waktu giliran'],
-    ['🎪', {off:'Tanpa acara', some:'Acara kadang', always:'Acara tiap bulan'}[o.events], 'Acara kantor']
+    ['🎪', {off:'Tanpa acara', some:'Acara kadang', always:'Acara tiap bulan'}[o.events], 'Acara kantor'],
+    ['🎉', o.fun==='on' ? 'Mode Seru' : 'Mode klasik', 'Mode permainan']
   ].map(([icon,text,title])=>{
     const b = button(`${icon} ${text}`, ()=>$('#open-settings').click()); b.className = 'quiet chip';
     b.title = title; b.disabled = state.you!==0;
@@ -320,7 +322,10 @@ const SETTINGS = [
     'Batas pemain yang bisa bergabung ke room ini. Tidak bisa lebih kecil dari jumlah pemain yang sudah masuk.'],
   ['events','🎪 Acara kantor', ()=>['off','some','always'],
     v=>({off:['🚫','tanpa acara'], some:['🎲','kadang'], always:['🎉','tiap bulan']})[v],
-    'Kejadian di awal bulan yang berlaku sebulan, misalnya sewa naik, tiket mahal, atau patungan. Kadang = peluang 50% tiap bulan.']
+    'Kejadian di awal bulan yang berlaku sebulan, misalnya sewa naik, tiket mahal, atau patungan. Kadang = peluang 50% tiap bulan.'],
+  ['fun','🎉 Mode Seru', ()=>['on','off'],
+    v=>v==='on'?['🎉','nyala']:['🎲','klasik'],
+    'Nyala: properti yang dilewatkan dilelang, ada kartu sabotase, tebak dadu saat menunggu, dan misi rahasia. Klasik: tanpa semua itu.']
 ];
 function drawSettings(){
   const host = state.you===0;
@@ -359,7 +364,7 @@ function tick(){
 setInterval(tick, 1000);
 // bunyi detak untuk yang sedang menunggu pemain lain mengambil keputusan
 function tickWaiting(){
-  const g = state.game, decider = g.pending?.type==='approval' ? g.pending.by : g.current;
+  const g = state.game, decider = g.pending?.by ?? g.current;
   if(g.over || !state.deadline || state.you===decider || state.auto===g.current) return;
   const left = Math.ceil((state.deadline-Date.now())/1000);
   if(left>0 && left<=state.options.turnTime) play(left<=10 ? 'hurry' : 'tick');
@@ -575,9 +580,12 @@ function drawPicker(){
   if(box.hidden){ delete box.dataset.step; return box.replaceChildren(); }
   const turn = state.players[g.current], step = g.step;
   const mine = state.you===g.current, cover = state.you===state.lead && !turn.online;
-  const owner = p.type==='approval' ? state.players[p.by] : null;
+  const auction = p.type==='auction';
+  // persetujuan dan lelang diputuskan pemain lain (p.by)
+  const owner = p.by===undefined ? null : state.players[p.by];
   const decider = owner || turn;
-  const can = i => owner ? state.you===p.by || (i===1 && (mine || cover)) : mine || cover;
+  const coverBy = auction && state.you===state.lead && !decider.online;
+  const can = i => auction ? state.you===p.by || coverBy : owner ? state.you===p.by || (i===1 && (mine || cover)) : mine || cover;
   // langsung ditutup, tidak menunggu pion selesai berjalan; dibuka lagi kalau perintahnya gagal terkirim
   const choice = (o,i)=>{
     const b = button(o.label, async()=>{ box.hidden = true; if(!await act('choose',i,step)) box.hidden = false; }, o.hint);
@@ -616,11 +624,11 @@ function drawPicker(){
     }
     const list = el('div','options');
     if(!owner) p.options.forEach((o,i)=>list.append(choice(o,i)));
-    else if(state.you===p.by) p.options.forEach((o,i)=>list.append(choice(o,i)));
-    else if(mine || cover){ const b = choice(p.options[1],1); b.textContent = 'Batalkan pengajuan'; list.append(b); }
+    else if(state.you===p.by || coverBy) p.options.forEach((o,i)=>list.append(choice(o,i)));
+    else if(!auction && (mine || cover)){ const b = choice(p.options[1],1); b.textContent = 'Batalkan pengajuan'; list.append(b); }
     sheet.append(list);
   }
-  if(owner && state.you!==p.by) sheet.append(el('p','meta',`Menunggu persetujuan ${owner.name}${owner.online?'':' (terputus)'}...`));
+  if(owner && state.you!==p.by) sheet.append(el('p','meta',`Menunggu ${auction?'tawaran':'persetujuan'} ${owner.name}${owner.online?'':' (terputus)'}...`));
   else if(!owner && cover && !mine) sheet.append(el('p','meta',`${turn.name} terputus, kamu bisa pilihkan.`));
   else if(!can(0)) sheet.append(el('p','meta', decider.online ? `Menunggu ${decider.name} memilih...` : `${turn.name} terputus. Menunggu host.`));
   box.replaceChildren(sheet);
@@ -671,6 +679,7 @@ async function draw(mine){
   drawCenter(prev);
   drawPlayers(prev);
   drawPicker();
+  drawFun();
   tick();
   drawLimit();
   $('#finish').hidden = !!g.months || g.over || !(state.you===0 || (state.you===state.lead && !state.players[0].online));
@@ -687,7 +696,10 @@ async function draw(mine){
   // selagi dadu belum dilempar, ingatkan pemiliknya sesekali
   clearInterval(remind);
   if(!g.over && g.phase==='roll' && state.you===g.current) remind = setInterval(()=>play('remind'), 8000);
-  if(g.pending?.type==='approval' && g.pending.by===state.you && prev?.game.pending?.title!==g.pending.title) banner('📩 Ada yang mau propertimu!');
+  if(g.pending?.by===state.you && prev?.game.pending?.title!==g.pending.title){
+    banner(g.pending.type==='auction' ? '🔨 Giliranmu menawar!' : '📩 Ada yang mau propertimu!');
+    play('turn');
+  }
 }
 
 // lebih dari setahun ditulis per tahun
@@ -708,6 +720,9 @@ function drawCenter(prev){
   if(g.over){
     stage.append(el('h2',null,'🏆 Hasil akhir'), el('p','meta',`Lama main ${clock(state.elapsed)}`));
     g.ranking.forEach((r,i)=>stage.append(el('p','rank',`${['🥇','🥈','🥉'][i]||i+1+'.'} ${r.name} — ${rp(r.worth)}`)));
+    const awards = el('div','awards');
+    awards.append(...g.awards.map(a=>el('span','award',`${a.icon} ${a.title}: ${a.name}`)));
+    stage.append(awards);
     const end = el('div','options');
     if(state.you===state.lead || state.you===0) end.append(button('🔁 Main lagi', ()=>call('rematch', session)));
     else stage.append(el('p','meta','Tunggu host untuk main lagi.'));
@@ -735,19 +750,88 @@ function drawCenter(prev){
       const auto = () => { if($('#info').open) autoEnd = setTimeout(auto, 1000); else once('end')(); };
       autoEnd = setTimeout(auto, 4000); }
     // setelah dadu kembar, dadunya langsung dilempar lagi tanpa perlu diklik
-    if(g.phase==='roll' && mine && g.log[0]?.includes('Dadu kembar!')){
+    // kecuali masih ada kartu sabotase yang bisa dipakai dulu
+    const holding = !g.used && state.mine?.items.some(k=>!PKW.items[k].passive);
+    if(g.phase==='roll' && mine && !holding && g.log[0]?.includes('Dadu kembar!')){
       list.classList.add('sent');
       const again = () => { if($('#info').open) autoEnd = setTimeout(again, 1000); else once('roll')(); };
       autoEnd = setTimeout(again, 900);
     }
     stage.append(list);
   }
+  drawBet(stage);
+}
+
+// ---------- mode seru ----------
+// tebakan untuk yang sedang menunggu lemparan dadu pemain lain
+function drawBet(stage){
+  const g = state.game, me = state.mine, F = PKW.fun;
+  if(!me || g.phase!=='roll' || state.you===g.current) return;
+  if(me.bet) return stage.append(el('p','betnote',`🔮 Tebakanmu: ${me.bet==='low'?'kecil (2–6)':'besar (8–12)'}`));
+  if(!me.canBet) return;
+  const row = el('div','options bet');
+  row.append(...[['low','⬇️ Kecil 2–6'],['high','⬆️ Besar 8–12']].map(([pick,label])=>{
+    const b = button(label, ()=>act('bet', undefined, g.step, {pick})); b.className = 'quiet small'; return b;
+  }));
+  stage.append(el('p','betnote',`Tebak dadunya: benar +${rp(F.betWin)}, salah −${rp(F.betLose)}`), row);
+}
+// panel pojok: misi rahasia, kartu sabotase, dan tombol reaksi
+let picking = null, reacting = false;
+function drawFun(){
+  const g = state.game, me = state.mine, box = [];
+  if(me && !g.over){
+    const m = PKW.missions.find(m=>m.id===me.mission);
+    if(m) box.push(el('p','mission'+(me.missionDone?' done':''), `${me.missionDone?'✅':'🎯'} Misi rahasia: ${m.text} (+${rp(PKW.fun.missionReward)})`));
+    const ready = state.you===g.current && g.phase==='roll' && !g.pending && !g.used;
+    if(!ready || !me.items.includes(picking)) picking = null;
+    const cards = el('div','items');
+    cards.append(...me.items.map(key=>{
+      const item = PKW.items[key];
+      const b = button(`${item.icon} ${item.name}`, ()=>{ picking = picking===key ? null : key; drawFun(); }, item.text);
+      b.className = 'quiet item'+(picking===key?' on':''); b.disabled = !ready || !!item.passive;
+      return b;
+    }));
+    if(me.items.length) box.push(cards);
+    if(picking){
+      const row = el('div','targets');
+      row.append(el('small',null,'Pakai ke siapa?'), ...state.players.map((p,n)=>{
+        if(n===state.you || p.out) return '';
+        const key = picking, b = button(p.name, ()=>{ picking = null; drawFun(); act('use', undefined, g.step, {item:key, target:n}); });
+        b.className = 'small'; return b;
+      }));
+      box.push(row);
+    }
+    if(me.scapegoat!==null) box.push(el('p','meta',`🐐 Kambing hitam: ${state.players[me.scapegoat].name}`));
+  }
+  const toggle = button('💬 Reaksi', ()=>{ reacting = !reacting; drawFun(); }); toggle.className = 'quiet small';
+  toggle.setAttribute('aria-expanded', reacting);
+  if(reacting){
+    const row = el('div','reactions');
+    row.append(...PKW.reactions.map((text,index)=>{
+      const b = button(text, ()=>{ reacting = false; drawFun(); call('react', {...session, index}); }); b.className = 'quiet small'; return b;
+    }));
+    box.push(row);
+  }
+  box.push(toggle);
+  $('#fun').replaceChildren(...box);
+}
+// reaksi muncul di samping profil pengirimnya
+function bubble({from, index}){
+  const card = document.querySelector(`#game .player[data-n="${from}"]`);
+  if(!card || $('#game').hidden) return;
+  document.querySelector(`.bubble[data-n="${from}"]`)?.remove();
+  const r = card.getBoundingClientRect(), b = el('div','bubble', PKW.reactions[index]);
+  b.dataset.n = from;
+  b.style.left = Math.min(r.right-24, innerWidth-190)+'px'; b.style.top = Math.max(4, r.top-14)+'px';
+  document.body.append(b); setTimeout(()=>b.remove(), 3000);
+  play('step');
 }
 
 // kartu ringkas; rincian lengkapnya muncul saat diklik
 function playerCard(p, n){
   const g = state.game, card = el('div','player'+(n===g.current&&!g.over?' active':'')+(p.out?' out':'')+(p.online?'':' off'));
   card.style.setProperty('--owner', p.look.color);
+  card.dataset.n = n;
   const j = jobInfo(p.job), count = Object.values(g.owned).filter(o=>o.owner===n).length;
   const face = el('div','face-col');
   face.append(avatar(p.look), el('span','job', j ? `${j.icon} ${j.name}` : '🛋️ Nganggur'));
@@ -756,7 +840,12 @@ function playerCard(p, n){
   hearts.title = `Kesehatan ${p.hearts}/${PKW.settings.maxHearts}`;
   const own = el('span','pill',`🏠 ${count}`); own.title = 'Jumlah properti';
   const who = el('div','who');
-  who.append(el('b',null, p.name+(n===state.you?' (kamu)':'')), el('span','money'+(p.money<0?' minus':''), p.out?'Bangkrut':rp(p.money)), own);
+  const pills = el('span','pills'); pills.append(own);
+  if(g.fun){
+    const held = el('span','pill',`🃏 ${p.cards}`); held.title = 'Jumlah kartu sabotase'; pills.append(held);
+    if(p.bet) pills.append(el('span','pill','🔮'));
+  }
+  who.append(el('b',null, p.name+(n===state.you?' (kamu)':'')), el('span','money'+(p.money<0?' minus':''), p.out?'Bangkrut':rp(p.money)), pills);
   card.append(face, who, hearts);
   card.title = 'Lihat rincian '+p.name;
   return clickable(card, ()=>info('player', n));

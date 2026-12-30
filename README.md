@@ -24,6 +24,15 @@ Di Windows, `start.bat` menjalankan install (jika perlu), build, lalu server.
 - Room disimpan di `data/rooms.json`, jadi tetap ada setelah server dijalankan ulang (dihapus setelah 12 jam tidak dipakai).
 - Refresh halaman tetap di layar yang sama.
 
+## Mode Seru
+Bisa dimatikan di pengaturan room (⚙️).
+- **Lelang**: properti kosong yang dilewatkan (atau tidak terbeli) dilelang ke pemain lain, buka di 70% harga, 15 detik per tawaran.
+- **Kartu sabotase**: dapat 1 di awal, lalu di Coffee Break dan kadang di kotak kartu (maks 3). Dipakai sebelum lempar dadu, sekali per giliran.
+- **Tebak dadu**: saat menunggu, tebak kecil (2–6) atau besar (8–12). Angka 7 selalu kalah.
+- **Misi rahasia**: tiap pemain punya satu, hadiahnya Rp5 jt.
+- Selalu ada (juga di mode klasik): **reaksi** 💬 dan **gelar** di akhir game.
+- Angka, nama kartu, misi, dan reaksi ada di `data/fun.js`.
+
 ## Grafis 3D
 Latar kota memakai Three.js dari npm.
 

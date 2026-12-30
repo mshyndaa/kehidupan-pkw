@@ -139,7 +139,7 @@ function start(){
   const emblem = painted(128, 128, g => {
     g.fillStyle = '#f6b21b'; g.fillRect(0,0,128,128);
     g.strokeStyle = '#ffe08a'; g.lineWidth = 9; g.beginPath(); g.arc(64,64,50,0,7); g.stroke();
-    g.fillStyle = '#8a5300'; g.font = '900 54px "Segoe UI",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#8a5300'; g.font = '700 54px Fredoka,"Segoe UI",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('Rp', 64, 67);
   });
   emblem.center.set(.5,.5); emblem.rotation = Math.PI/2;

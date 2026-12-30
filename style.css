@@ -1,5 +1,6 @@
+@import url("https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap");
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;font-family:"Segoe UI",system-ui,sans-serif;color:#f7f5ec;background:radial-gradient(1200px 800px at 15% 0%,#3d2f0c 0%,transparent 60%),radial-gradient(1000px 700px at 100% 100%,#2a2110 0%,transparent 60%),#0a0908;background-attachment:fixed;overflow-x:hidden}
+body{margin:0;min-height:100vh;font-family:Fredoka,"Segoe UI",system-ui,sans-serif;color:#f7f5ec;background:radial-gradient(1200px 800px at 15% 0%,#3d2f0c 0%,transparent 60%),radial-gradient(1000px 700px at 100% 100%,#2a2110 0%,transparent 60%),#0a0908;background-attachment:fixed;overflow-x:hidden}
 [hidden]{display:none!important}
 h1,h2,h3{letter-spacing:-.01em}
 input{padding:12px;font-size:16px;border:1px solid #ffffff2e;border-radius:12px;background:#ffffff14;color:#fff;outline:0;transition:border-color .2s,box-shadow .2s}
@@ -651,3 +652,26 @@ body:has(#game:not([hidden])) #sky{display:block}
 #log .ic{flex:none;width:18px;text-align:center}
 #log .who-name{color:color-mix(in srgb,var(--owner),#fff 45%)}
 #log .cash{color:#fde68a;white-space:nowrap}
+
+/* ---------- mode seru ---------- */
+#fun{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-basis:100%}
+#fun p{margin:0}
+.mission{padding:7px 11px;border-radius:12px;background:#14120ee6;border:1px solid #f6d36555;font-size:12px;font-weight:700;color:#fde68a}
+.mission.done{color:#86efac;border-color:#4ade8066}
+.items,.targets{display:flex;flex-direction:column;gap:5px;align-self:stretch}
+#fun button.item{padding:7px 10px;text-align:left;font-size:13px;background:#14120ee6;border:1px solid #f6d36540}
+#fun button.item.on{border-color:#f6d365;background:#3a2c06}
+.targets{padding:8px;border-radius:12px;background:#14120ee6;border:1px solid #f6d365}
+.reactions{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;padding:8px;border-radius:14px;background:#14120ef2;border:1px solid #f6d36540}
+#fun>button{border:1px solid #f6d36555;background:#14120ee6}
+.bubble{position:fixed;z-index:30;max-width:180px;padding:7px 13px;border-radius:16px 16px 16px 4px;background:#fff;color:#17130a;font-weight:800;font-size:17px;box-shadow:0 8px 22px #000a;pointer-events:none;animation:popup .35s cubic-bezier(.2,.9,.3,1.4)}
+.pills{display:flex;flex-wrap:wrap;gap:4px}
+.awards{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.award{padding:4px 12px;border-radius:99px;font-size:13px;font-weight:700;background:#f6d3651f;border:1px solid #f6d36555;color:#fde68a}
+@media (min-width:900px){
+  #fun{position:absolute;z-index:6;right:12px;bottom:12px;width:clamp(200px,14vw,260px);max-height:calc(100vh - 100px);overflow:auto;pointer-events:none}
+  #fun>*{pointer-events:auto;flex:none}
+}
+.betnote{font-size:12px;opacity:.75}
+.pills{flex-wrap:nowrap}
+.pills .pill{padding:1px 5px;font-size:11px}

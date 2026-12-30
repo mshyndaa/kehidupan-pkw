@@ -22,6 +22,10 @@ PKW.events = [
  e('🌙','Bukber Akbar','Patungan bukber.','money',-500000),
  e('💳','SHU Koperasi','Sisa hasil usaha dibagikan.','money',1000000),
  e('🌋','Gempa Bumi','Jakarta diguncang gempa! Semua pemain -1 hati.','heart',-1),
- e('🧾','Tagihan PBB','Bayar PBB untuk tiap properti.','perProperty',-300000)
+ e('🧾','Tagihan PBB','Bayar PBB untuk tiap properti.','perProperty',-300000),
+ e('🎤','Karaoke Divisi','Semua lepas stres, +1 hati.','heart',1),
+ e('🍜','Traktiran Bos','Bos lagi baik, ada uang makan.','money',750000),
+ e('⚡','Mati Listrik Massal','Mall gelap. Sewa mall -25%.','rent',0.75,'m'),
+ e('🛵','Promo Ojol','Ongkos jalan murah.','fare',0.5)
 ];
 })();

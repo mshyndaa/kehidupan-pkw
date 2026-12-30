@@ -6,6 +6,7 @@ import '../data/properties.js';
 import '../data/transit.js';
 import '../data/tiles.js';
 import '../data/looks.js';
+import '../data/fun.js';
 import './avatar.js';
 import './sky.js';
 
