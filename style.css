@@ -120,22 +120,21 @@ button.main.countdown{background:linear-gradient(90deg,#ffffff55,#ffffff55) left
 /* panggung papan: perspektif dan pemotongan saat kamera mendekat */
 #stage{width:min(calc(100vh - 28px),100%);min-width:min(600px,100%);aspect-ratio:1;perspective:2600px}
 #stage.zoomed{overflow:hidden;border-radius:20px}
-#board{width:100%;min-width:0;--tilt:0deg;--fit:1;transform:rotateX(calc(var(--tilt) + var(--rx,0deg))) rotateY(var(--ry,0deg)) scale(calc(var(--fit)*var(--zoom,1))) translate(var(--px,0px),var(--py,0px));transition:transform .45s cubic-bezier(.3,.7,.3,1)}
+#board{width:100%;min-width:0;--tilt:0deg;--fit:1;transform:rotateX(var(--tilt)) scale(calc(var(--fit)*var(--zoom,1))) translate(var(--px,0px),var(--py,0px));transition:transform .45s cubic-bezier(.3,.7,.3,1)}
 @media (min-width:900px){
-  #board{--tilt:17deg;--fit:.92;transform-style:preserve-3d;background:linear-gradient(160deg,#2a2316,#100e0a);box-shadow:0 14px 0 #6b5318,0 40px 60px #000b,inset 0 0 0 1px #ffffff2e}
+  #board{--tilt:17deg;--fit:.92;background:linear-gradient(160deg,#2a2316,#100e0a);box-shadow:0 14px 0 #6b5318,0 40px 60px #000b,inset 0 0 0 1px #ffffff2e}
   #stage.zoomed #board{--tilt:10deg}
-  .token{transform-style:preserve-3d}
-  .token .avatar,.legs{transform:translateZ(24px) rotateX(calc(-1*var(--tilt))) translateY(-7px)}
+  .token .avatar,.legs{transform:translateY(-7px)}
   .token .avatar{box-shadow:0 8px 8px #0008}
 }
 /* penanda pion yang sedang giliran */
-.token.turn::before{content:"";position:absolute;left:50%;top:-22px;margin-left:-7px;border:7px solid transparent;border-top:10px solid #fde047;filter:drop-shadow(0 2px 2px #000a);transform:translateZ(30px);animation:hop .8s ease-in-out infinite}
+.token.turn::before{content:"";position:absolute;left:50%;top:-22px;margin-left:-7px;border:7px solid transparent;border-top:10px solid #fde047;filter:drop-shadow(0 2px 2px #000a);animation:hop .8s ease-in-out infinite}
 @keyframes hop{50%{translate:0 -6px}}
 
 /* kotak */
 .tile{--top:#fffdf6;--bottom:#eadfbd;background:linear-gradient(165deg,var(--top),var(--bottom));border:1px solid #ffffff99;border-radius:10px;box-shadow:inset 0 1px 0 #fff9,inset 0 -3px 6px #0002,0 4px 0 #9c7a2e,0 7px 10px #0009;transition:box-shadow .3s,transform .2s,filter .3s}
 .tile::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,#ffffff8c 50%,transparent 65%) 130% 0/260% 100% no-repeat}
-.tile:hover{transform:translateZ(16px) scale(1.12);z-index:2;filter:brightness(1.08) saturate(1.15)}
+.tile:hover{transform:scale(1.12);z-index:2;filter:brightness(1.08) saturate(1.15)}
 .tile:hover::after{background-position:-40% 0;transition:background-position .6s}
 .tile .ic{filter:drop-shadow(0 3px 2px #0005);transition:transform .2s}
 .tile:hover .ic{transform:translateY(-2px) scale(1.15)}
@@ -166,6 +165,25 @@ button.main.countdown{background:linear-gradient(90deg,#ffffff55,#ffffff55) left
 .tile.step{transform:scale(.9);filter:brightness(1.3) saturate(1.5)}
 @keyframes spotlight{50%{box-shadow:0 0 0 4px #fff7ae,0 4px 0 #b45309,0 0 34px 6px #fbbf24}}
 #center{box-shadow:inset 0 4px 24px #0006}
+/* tampilan 3D: hanya kemiringan, bayangan bertumpuk, dan perspektif. Tanpa preserve-3d, supaya klik tetap tepat. */
+@media (min-width:900px){
+  #board{--tilt:31deg;--fit:.91;gap:11px 5px;padding:10px 10px 16px;transform-origin:50% 55%;box-shadow:inset 0 2px 0 #ffffff38,0 6px 0 #a8862f,0 12px 0 #86691f,0 18px 0 #6b5318,0 24px 0 #4d3b10,0 30px 0 #33270a,0 55px 45px #000d,0 0 90px #f59e0b26}
+  #stage.zoomed #board{--tilt:22deg}
+  .tile{--side:#b8983f;--under:#6b5318;--block:0 3px 0 var(--side),0 6px 0 var(--side),0 9px 0 var(--under),0 15px 10px #000b;box-shadow:inset 0 2px 0 #fff9,inset 0 -3px 6px #0002,var(--block)}
+  .tile.property{--side:color-mix(in srgb,var(--group) 75%,#000);--under:color-mix(in srgb,var(--group) 40%,#000)}
+  .tile.station,.tile.card,.tile.fee,.tile.hospital,.tile.start,.tile.hr,.tile.rest,.tile.boss{--side:color-mix(in srgb,var(--bottom) 70%,#000);--under:color-mix(in srgb,var(--bottom) 35%,#000)}
+  .tile.owned{--side:color-mix(in srgb,var(--owner) 75%,#000);--under:color-mix(in srgb,var(--owner) 40%,#000);box-shadow:inset 0 0 0 3px var(--owner),var(--block),0 0 16px var(--owner)}
+  .tile.here{box-shadow:0 0 0 3px #fde047,var(--block),0 0 24px #fbbf24}
+  .tile:hover{transform:translateY(-6px) scale(1.12)}
+  .tile.step{transform:translateY(6px) scale(.97)}
+  .tile .ic{filter:drop-shadow(0 2px 0 #0004) drop-shadow(0 6px 3px #0006)}
+  /* pion berdiri di atas kotak dengan bayangan di kakinya */
+  .token .avatar,.legs{transform:translateY(-18px) scaleY(1.14)}
+  .token::after{content:"";position:absolute;z-index:-1;left:8%;right:8%;bottom:-4px;height:9px;border-radius:50%;background:#000a;filter:blur(2px)}
+  .token.turn::before{top:-34px}
+  #center{box-shadow:inset 0 10px 34px #000c,inset 0 -2px 0 #ffffff1f}
+  @keyframes spotlight{50%{box-shadow:0 0 0 4px #fff7ae,0 9px 0 #b45309,0 0 36px 8px #fbbf24}}
+}
 button.main,#opening button{box-shadow:0 6px 0 #8a6212,0 12px 24px #0008}
 
 button:not(.quiet):not(.swatch){color:#1c1505}

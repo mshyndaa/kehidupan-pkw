@@ -477,18 +477,6 @@ function drawCamButton(){
   $('#cam').textContent = follow ? '🎥 Ikuti pemain' : '🗺️ Papan penuh';
   $('#cam').title = 'Ganti tampilan kamera';
 }
-// papan ikut miring mengikuti kursor
-function tilt(x, y){
-  $('#board').style.setProperty('--rx', (-y*4)+'deg');
-  $('#board').style.setProperty('--ry', (x*5)+'deg');
-}
-$('#stage').addEventListener('pointermove', e=>{
-  if(e.pointerType!=='mouse' || calm.matches) return;
-  const r = e.currentTarget.getBoundingClientRect();
-  tilt((e.clientX-r.left)/r.width-.5, (e.clientY-r.top)/r.height-.5);
-});
-$('#stage').addEventListener('pointerleave', ()=>tilt(0,0));
-
 // ---------- dadu 3D ----------
 const PIPS = {1:[5],2:[1,9],3:[1,5,9],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]};
 const TURN = {1:[0,0],2:[0,-90],3:[-90,0],4:[90,0],5:[0,90],6:[0,180]};
