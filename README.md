@@ -1,4 +1,4 @@
-# Kehidupan PKW
+# Kehidupan Prikitiw
 
 ## Menjalankan (perlu Node.js)
 Pertama kali: `npm install`.

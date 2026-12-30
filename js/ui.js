@@ -576,7 +576,7 @@ function drawCenter(prev){
   const turn = state.players[g.current];
   const mine = state.you===g.current, cover = state.you===state.lead && !turn.online;
   const stage = el('div','stage');
-  c.replaceChildren(el('h1',null,'Kehidupan PKW'),
+  c.replaceChildren(el('h1',null,'Kehidupan Prikitiw'),
     clickable(el('p','meta',`${state.name} (${state.code}) · ${calendar(g)} · THR bulan ${S.thrMonth} · Bonus bulan ${S.bonusMonth} ⓘ`), ()=>info('rules')), stage);
   if(g.event && !g.over){
     const e = el('p','event',`${g.event.icon} ${g.event.title}`);

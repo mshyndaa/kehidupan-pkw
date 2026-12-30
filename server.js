@@ -307,7 +307,7 @@ server.on('error', e=>{
   process.exit(1);
 });
 server.listen(PORT, HOST, ()=>{
-  console.log('Kehidupan PKW jalan. Jangan tutup jendela ini.');
+  console.log('Kehidupan Prikitiw jalan. Jangan tutup jendela ini.');
   console.log(`Di komputer ini : http://localhost:${PORT}`);
   for(const a of addresses()) console.log(`Pemain lain      : ${a}`);
 });
