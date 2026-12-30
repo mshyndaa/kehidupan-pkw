@@ -1,0 +1,62 @@
+// node test.js — cek master data dan mainkan banyak game acak.
+globalThis.window = globalThis;
+for(const f of ['settings','jobs','properties','transit','tiles','cards','events']) require(`./data/${f}.js`);
+require('./js/engine.js');
+const assert = require('assert');
+assert.strictEqual(PKW.tiles.length, 40);
+const used = PKW.tiles.filter(t=>t.type==='property').map(t=>t.id);
+assert.deepStrictEqual([...used].sort(), PKW.properties.map(p=>p.id).sort());
+assert.strictEqual(PKW.jobs.length, 17);
+const med = PKW.board('medium');
+assert.strictEqual(med.length, 32);
+assert.deepStrictEqual([0,8,16,24].map(i=>med[i].type), ['start','hr','rest','boss']);
+{
+  const g = PKW.createGame(['A','B'], ()=>0), [a,b] = g.players, id = PKW.properties[0].id;
+  a.money = 0; b.money = 0; b.job = null;
+  g.owned[id] = {owner:1, level:0, debt:2000000, monthly:2000000};
+  for(let i=0;i<4;i++){ g.phase='act'; g.pending=null; g.endTurn(); }
+  assert.strictEqual(a.money, PKW.settings.internSalary, 'gaji intern');
+  assert.strictEqual(b.money, -2000000*(1+PKW.settings.debtInterest), 'cicilan penganggur jadi hutang berbunga');
+  assert(g.owned[id], 'properti tidak disita');
+}
+{
+  const g = PKW.createGame(['A','B'], ()=>0, {target:100e6}), [a] = g.players, id = PKW.properties[0].id, x = PKW.properties[0];
+  const next = () => { g.phase='act'; g.pending=null; g.endTurn(); };
+  g.month = 12; g.turnInMonth = 1; g.current = 1; a.job = null; a.money = 0;
+  g.owned[id] = {owner:0, level:0, debt:0, monthly:0};
+  next();
+  const tax = x.price*PKW.settings.propertyTax;
+  assert.strictEqual(a.money, -Math.round(tax*(1+PKW.settings.debtInterest)), 'pajak dan bunga');
+  assert.strictEqual(g.rentOf(id), Math.round(x.rent*(1+PKW.settings.inflation)), 'inflasi sewa');
+  a.money = 100e6; next();
+  assert(g.over && g.ranking()[0].player===a, 'target tercapai');
+}
+{
+  const g = PKW.createGame(['A','B'], ()=>0), [a] = g.players, id = PKW.properties[0].id, x = PKW.properties[0];
+  g.owned[id] = {owner:1, level:0, debt:0, monthly:0};
+  g.sell(id); assert(g.owned[id], 'tidak bisa jual milik orang');
+  g.owned[id].owner = 0; a.money = -1000000; g.sell(id);
+  assert(!g.owned[id]); assert.strictEqual(a.money, -1000000+x.price*PKW.settings.sellBackRate, 'hasil jual');
+}
+let months=0, indebted=0;
+const N=2000;
+for(let n=0;n<N;n++){
+  const limit = [6,12,24,0][n%4];
+  const g = PKW.createGame(['A','B','C','D','E','F','G','H'].slice(0,2+n%7), Math.random, {size:n%2 ? 'medium' : 'large', months:limit, target:limit ? 0 : [0,100e6,500e6][n%3], events:[0,0.5,1][n%3]});
+  let steps=0;
+  while(!g.over){
+    assert(++steps<5000,'game macet');
+    if(!limit && g.month>36){ g.finish(); break; }
+    const mine = Object.keys(g.owned).filter(id=>g.canSell(id));
+    if(mine.length && Math.random()<0.02) g.sell(mine[0]);
+    else if(g.pending) g.choose(Math.floor(Math.random()*g.pending.options.length));
+    else if(g.phase==='roll') g.roll();
+    else g.endTurn();
+    for(const p of g.players) assert(Number.isFinite(p.money), 'uang tidak valid '+p.money);
+    for(const o of Object.values(g.owned)) assert(o.debt>=0 && Number.isFinite(o.monthly), 'cicilan tidak valid');
+    for(const p of g.players) assert(p.hearts>=1 && p.hearts<=PKW.settings.maxHearts, 'hati tidak valid '+p.hearts);
+  }
+  if(limit) assert(g.month<=limit, 'melebihi lama game');
+  months+=g.month; indebted+=g.players.filter(p=>p.money<0).length;
+}
+console.log(`OK: ${N} game, rata-rata ${(months/N).toFixed(1)} bulan, ${(indebted/N).toFixed(2)} pemain berhutang di akhir per game`);

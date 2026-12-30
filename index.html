@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
+<title>Kehidupan PKW</title>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<a id="settings" href="/admin">⚙️ <span>Settings</span></a>
+<section id="opening" hidden>
+  <h1>Kehidupan PKW</h1>
+  <p>Kerja, gajian, beli properti. Siapa paling kaya dalam setahun?</p>
+  <button id="play" type="button" class="main">Mulai Game</button>
+  <ol class="howto">
+    <li><b>Buat karakter</b> lalu buat atau gabung room</li>
+    <li><b>Mulai jadi Intern</b> satu putaran, lalu dapat tawaran kerja</li>
+    <li><b>Lempar dadu</b> beli properti, jaga ❤️, awas Nasib</li>
+    <li><b>Paling kaya</b> setelah setahun menang</li>
+  </ol>
+</section>
+<section id="home" class="panel creator" hidden>
+  <header>
+    <button id="back" type="button" class="quiet" aria-label="Kembali" title="Kembali">←</button>
+    <div><h1>Buat Karaktermu</h1><p>Tunjukkan gayamu di kantor</p></div>
+  </header>
+  <div class="hero">
+    <div class="tools">
+      <button id="random" type="button" class="quiet" aria-label="Acak penampilan" title="Acak penampilan">🎲</button>
+      <button id="edit-look" type="button">✏️ Edit karakter</button>
+    </div>
+    <div class="stand"><i class="halo"></i><div id="preview"></div><i class="podium"></i></div>
+    <input id="name" placeholder="Nama kamu" maxlength="16">
+  </div>
+  <div class="rooms">
+    <div class="choose">
+      <button id="show-host" type="button" aria-expanded="false"><span>🏠</span>Jadi Host<small>Buat room baru</small></button>
+      <button id="show-join" type="button" aria-expanded="false"><span>🚪</span>Gabung Teman<small>Pakai Room Code</small></button>
+    </div>
+    <div class="way" id="way-host" hidden>
+      <h2>Jadi host</h2>
+      <p>Room Code dan passcode dibuat otomatis.</p>
+      <input id="room-name" placeholder="Nama room (opsional)" maxlength="24" autocomplete="off">
+      <button id="create" type="button">🏠 Buat Room</button>
+    </div>
+    <div class="way" id="way-join" hidden>
+      <h2>Gabung teman</h2>
+      <div class="codes">
+        <input id="code" placeholder="Room Code" maxlength="5" autocapitalize="characters">
+        <input id="passcode" placeholder="Passcode" maxlength="4" inputmode="numeric">
+      </div>
+      <button id="join" type="button">🚪 Gabung</button>
+    </div>
+  </div>
+</section>
+<dialog id="wardrobe" aria-label="Edit karakter">
+  <div id="preview-edit"></div>
+  <div class="wardrobe">
+    <div id="look-tabs"></div>
+    <div id="look-options"></div>
+  </div>
+  <div class="actions">
+    <button id="random-edit" type="button" class="quiet">🎲 Acak</button>
+    <button id="done" type="button">✓ Selesai</button>
+  </div>
+</dialog>
+<section id="lobby" hidden>
+  <aside class="lcard">
+    <h2>Pemain <span id="count"></span></h2>
+    <div id="lobby-players"></div>
+  </aside>
+  <div class="lcard main-card">
+    <button id="open-settings" type="button" class="quiet" aria-label="Pengaturan room" title="Pengaturan room">⚙️</button>
+    <p class="kicker">Ruang Tunggu</p>
+    <h1 id="room-title"></h1>
+    <div class="keys">
+      <button id="copy-code" type="button" class="quiet key" title="Salin Room Code"><small>Room Code</small><span class="big-code" id="room-code"></span></button>
+      <button id="copy-pass" type="button" class="quiet key" title="Salin passcode"><small>Passcode</small><span class="big-code" id="room-pass"></span></button>
+    </div>
+    <div id="room-summary"></div>
+    <div class="go">
+      <p id="wait"></p>
+      <button id="start" type="button">Mulai Game</button>
+    </div>
+  </div>
+  <aside class="lcard">
+    <h2>Undang teman</h2>
+    <ol class="steps">
+      <li>Sambungkan HP atau laptop ke <b>Wi-Fi yang sama</b></li>
+      <li>Buka alamat ini<b id="room-url"></b></li>
+      <li>Masukkan <b>Room Code</b> dan <b>Passcode</b></li>
+    </ol>
+    <button id="copy" type="button">🔗 Salin link undangan</button>
+    <button id="quit" type="button" class="quiet small">Keluar room</button>
+  </aside>
+</section>
+<main id="game" hidden>
+  <div id="board"><div id="center"></div></div>
+  <aside><div class="bar"><span id="timer" title="Lama main"></span><button id="book" type="button" class="quiet small">📖 Info</button><button id="finish" type="button" class="quiet small">🏁 Akhiri game</button><button id="exit" type="button" class="quiet small">⏻ Keluar game</button></div><div id="players"></div><ul id="log"></ul></aside>
+</main>
+<dialog id="roomset" aria-labelledby="roomset-title">
+  <header>
+    <span class="badge" aria-hidden="true">⚙️</span>
+    <div><h2 id="roomset-title">Pengaturan Room</h2><p id="roomset-info"></p></div>
+    <button id="set-close" type="button" class="quiet" aria-label="Tutup" title="Tutup">✕</button>
+  </header>
+  <label class="group tipbox"><span class="head">🏷️ Nama room</span><input id="set-name" maxlength="24" autocomplete="off"></label>
+  <div id="set-options"></div>
+  <button id="set-done" type="button">✓ Selesai</button>
+</dialog>
+<div id="loading" class="meta" hidden>Menyambung ke room...</div>
+<div id="picker" hidden></div>
+<div id="banner" hidden></div>
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+  <form method="dialog">
+    <div class="icon" id="confirm-icon" aria-hidden="true">🚪</div>
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-text"></p>
+    <button value="stay" autofocus>Tetap di sini</button>
+    <button value="leave" class="danger" id="confirm-yes"></button>
+  </form>
+</dialog>
+<dialog id="info"></dialog>
+<div id="toast" hidden></div>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>

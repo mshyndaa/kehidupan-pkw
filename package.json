@@ -1,0 +1,17 @@
+{
+  "name": "kehidupan-pkw",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "node --watch-path=server.js --watch-path=admin.js --watch-path=js/engine.js --watch-path=data/settings.js --watch-path=data/jobs.js --watch-path=data/properties.js --watch-path=data/transit.js --watch-path=data/tiles.js --watch-path=data/cards.js --watch-path=data/events.js --watch-path=data/looks.js dev.js",
+    "build": "vite build",
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}

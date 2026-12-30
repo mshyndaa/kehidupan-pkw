@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
+<title>Admin · Kehidupan PKW</title>
+</head>
+<body class="adm">
+<section id="login" hidden>
+  <div class="gate">
+    <div class="emblem">🔐</div>
+    <h1>Kehidupan PKW</h1>
+    <p class="kicker">Ruang Admin</p>
+    <p id="login-info"></p>
+    <form id="login-form">
+      <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+      <button id="enter" class="gold">Masuk</button>
+    </form>
+    <a href="/">← Kembali ke game</a>
+  </div>
+</section>
+<main id="admin" hidden>
+  <aside class="side">
+    <div class="brand"><span>🎲</span><div><b>Kehidupan PKW</b><small>Master Data</small></div></div>
+    <nav id="tabs"></nav>
+    <div class="side-foot">
+      <a href="/" target="_blank">↗ Buka game</a>
+      <button id="reset" type="button" class="ghost danger">↺ Kembalikan bawaan</button>
+      <button id="logout" type="button" class="ghost">⏻ Keluar</button>
+    </div>
+  </aside>
+  <div class="content">
+    <header class="top">
+      <div><h2 id="page-title"></h2><p id="page-desc"></p></div>
+      <input id="search" type="search" placeholder="🔍 Cari...">
+    </header>
+    <div id="editor"></div>
+    <footer class="savebar">
+      <span id="state"></span>
+      <button id="save" type="button" class="gold">💾 Simpan perubahan</button>
+    </footer>
+  </div>
+</main>
+<div id="toast" hidden></div>
+<script type="module" src="/js/admin.js"></script>
+</body>
+</html>
