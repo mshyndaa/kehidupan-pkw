@@ -6,6 +6,9 @@ require('./js/engine.js');
 
 const PORT = Number(process.env.PORT || 3000), HOST = process.env.HOST || '0.0.0.0';
 const rooms = new Map(), fails = new Map();
+// tempat data disimpan; di Railway otomatis memakai Volume supaya tidak hilang saat deploy ulang
+const DATA = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(__dirname,'data');
+fs.mkdirSync(DATA, {recursive:true});
 const DIST = path.join(__dirname,'dist');
 // alamat layar di browser; semuanya dilayani index.html
 const ROUTES = /^\/(karakter(\/(host|gabung))?|room\/[A-Za-z0-9]{5})?$/;
@@ -22,7 +25,7 @@ const str = v => typeof v==='string' || typeof v==='number' ? String(v) : '';
 
 // pengaturan hanya boleh diubah saat tidak ada game yang sedang dimainkan
 const gameRunning = () => [...rooms.values()].some(r=>r.game && !r.game.over && r.players.some(p=>p.streams.size));
-const admin = require('./admin.js')({Fail, need, gameRunning});
+const admin = require('./admin.js')({Fail, need, gameRunning, dir:DATA});
 
 // ---------- pengaturan per room ----------
 const EVENT_RATE = {off:0, some:0.5, always:1};
@@ -60,7 +63,10 @@ function newPlayer(room, body){
 }
 
 // ---------- simpan room ke disk supaya tidak hilang saat server dijalankan ulang ----------
-const STORE = path.join(__dirname,'data','rooms.json');
+const STORE = path.join(DATA,'rooms.json');   // format lama, diimpor sekali ke database
+const {DatabaseSync} = require('node:sqlite');
+const db = new DatabaseSync(path.join(DATA,'game.db'));
+db.exec('CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, data TEXT NOT NULL)');
 // acak yang bisa diulang: game dipulihkan dengan memutar ulang langkahnya
 const seeded = a => () => { a = a+0x6D2B79F5|0; let t = Math.imul(a^a>>>15, 1|a); t = t+Math.imul(t^t>>>7, 61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
 const rules = () => crypto.createHash('sha1').update(JSON.stringify(['settings','jobs','properties','transit','tiles','cards','events'].map(k=>PKW[k]))).digest('hex');
@@ -74,19 +80,27 @@ function newGame(room){
 function save(){
   const data = [...rooms.values()].map(({game, players, ...r})=>({...r, playing:!!game,
     players:players.map(({token,name,look})=>({token,name,look}))}));
-  fs.writeFileSync(STORE+'.tmp', JSON.stringify(data));
-  fs.renameSync(STORE+'.tmp', STORE);
+  const insert = db.prepare('INSERT INTO rooms VALUES (?, ?)');
+  db.exec('BEGIN');
+  try{
+    db.exec('DELETE FROM rooms');
+    for(const r of data) insert.run(r.code, JSON.stringify(r));
+    db.exec('COMMIT');
+  }catch(e){ db.exec('ROLLBACK'); throw e; }
 }
 function restore(){
-  if(!fs.existsSync(STORE)) return;
   try{
-    for(const {playing, ...r} of JSON.parse(fs.readFileSync(STORE,'utf8'))){
+    const old = fs.existsSync(STORE);
+    const list = old ? JSON.parse(fs.readFileSync(STORE,'utf8'))
+      : db.prepare('SELECT data FROM rooms').all().map(row=>JSON.parse(row.data));
+    for(const {playing, ...r} of list){
       const room = {...r, game:null, players:r.players.map(p=>({...p, streams:new Set()}))};
       // kalau admin sudah mengubah aturan, game lama tidak bisa diputar ulang: kembali ke ruang tunggu
       if(playing && room.rules===rules()) room.game = newGame(room);
       rooms.set(room.code, room);
     }
-  }catch(e){ console.error('data/rooms.json diabaikan:', e.message); }
+    if(old){ save(); fs.renameSync(STORE, STORE+'.bak'); }
+  }catch(e){ console.error('data room gagal dimuat:', e.message); }
 }
 
 // pemimpin = pemain terhubung pertama; dia yang menjalankan giliran pemain terputus
@@ -101,7 +115,7 @@ function view(room, me){
     players: room.players.map((p,i)=>({name:p.name, look:p.look, online:p.streams.size>0, ...(g && {
       money:g.players[i].money, pos:g.players[i].pos, job:g.players[i].job, hearts:g.players[i].hearts, out:g.players[i].out})})),
     game: g && {
-      month:g.month, months:g.months, target:g.target, inflation:g.inflation(), event:g.event && {icon:g.event.icon, title:g.event.title, text:g.event.text}, current:g.current, phase:g.phase, over:g.over, dice:g.dice, log:g.log.slice(0,30),
+      step:room.moves.length, month:g.month, months:g.months, target:g.target, inflation:g.inflation(), event:g.event && {icon:g.event.icon, title:g.event.title, text:g.event.text}, current:g.current, phase:g.phase, over:g.over, dice:g.dice, log:g.log.slice(0,30),
       pending: g.pending && {title:g.pending.title, type:g.pending.type, deck:g.pending.deck, by:g.pending.by, options:g.pending.options.map(o=>({label:o.label, hint:o.hint}))},
       owned: Object.fromEntries(Object.entries(g.owned).map(([id,o])=>[id,{...o, rent:g.rentOf(id), sell:g.sellPrice(id)}])),
       ranking: g.over ? g.ranking().map(r=>({name:r.player.name, worth:r.worth})) : null
@@ -210,6 +224,8 @@ const api = {
     const {room, player} = find(body.code, body.token);
     const g = room.game;
     need(g && !g.over, 'Game belum berjalan.');
+    // ketukan dari layar yang sudah basi diabaikan saja
+    if(body.step!==undefined && body.step!==room.moves.length) return {};
     const turn = room.players[g.current];
     const me = room.players.indexOf(player);
     if(body.type==='finish'){

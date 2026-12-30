@@ -25,7 +25,8 @@ async function call(action, body){
     return data;
   }catch{ toast('Tidak bisa menghubungi server.'); }
 }
-const act = (type, index) => call('action', {...session, type, index});
+// step = nomor langkah layar tempat tombol itu dibuat
+const act = (type, index, step) => call('action', {...session, type, index, step});
 
 // ---------- halaman awal: nama & tampilan ----------
 const L = PKW.looks;
@@ -120,8 +121,8 @@ function enterRoom(s){
   show('loading');
   connect();
 }
-const info = (kind, id) => openInfo(state, kind, id, sell);
-const sell = id => { $('#info').close(); call('action', {...session, type:'sell', id}); };
+const info = (kind, id) => openInfo(state, kind, id, sell(state.game?.step));
+const sell = step => id => { $('#info').close(); call('action', {...session, type:'sell', id, step}); };
 function disconnect(){ $('#info').close(); $('#confirm').close(); $('#roomset').close(); stream?.close(); clearTimeout(retry); resetGame(); session=null; sessionStorage.removeItem('pkw'); }
 function leave(){
   if(session) localStorage.removeItem('pkw:'+session.code);
@@ -502,10 +503,10 @@ function drawPicker(){
   const can = g.pending?.type==='offer' && !g.over && (state.you===g.current || (state.you===state.lead && !turn.online));
   box.hidden = !can;
   if(!can) return box.replaceChildren();
-  const grid = el('div','jobs');
+  const grid = el('div','jobs'), step = g.step;
   g.pending.options.forEach((o,i)=>{
     const cardEl = el('div','job'), j = PKW.jobs.find(j=>o.label.startsWith(`${j.icon} ${j.name} —`));
-    cardEl.append(button(o.label, ()=>{ grid.classList.add('sent'); act('choose',i); }, o.hint));
+    cardEl.append(button(o.label, ()=>{ grid.classList.add('sent'); act('choose',i,step); }, o.hint));
     if(j){
       const more = button('ℹ️ Info', ()=>info('job', j.id)); more.className = 'quiet small';
       cardEl.append(more);
@@ -608,7 +609,7 @@ function drawCenter(prev){
   }
   const list = el('div','options');
   // tombol dikunci setelah diklik supaya tidak terkirim dua kali
-  const once = (type,i) => async()=>{ list.classList.add('sent'); await act(type,i); setTimeout(()=>list.classList.remove('sent'), 600); };
+  const once = (type,i) => async()=>{ list.classList.add('sent'); await act(type,i,g.step); setTimeout(()=>list.classList.remove('sent'), 600); };
   if(g.pending?.type==='approval'){
     const owner = state.players[g.pending.by];
     if(state.you===g.pending.by) g.pending.options.forEach((o,i)=>list.append(button(o.label, once('choose',i))));

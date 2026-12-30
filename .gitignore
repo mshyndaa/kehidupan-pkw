@@ -3,3 +3,5 @@ dist/
 data/admin.json
 data/custom.json
 data/rooms.json*
+
+data/game.db*
