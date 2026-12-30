@@ -395,6 +395,7 @@ function fillTile(d, t, i){
       // bangunan makin tinggi mengikuti level; hanya muncul dengan animasi saat baru dibeli atau naik level
       const key = o.owner+':'+o.level, house = el('span','bld'+(d.dataset.built===key ? '' : ' new'));
       house.style.setProperty('--lv', o.level); d.dataset.built = key; d.append(house);
+      house.append(el('u','left'), el('u','right'), el('u','roof')); // dinding samping dan atap untuk tampilan 3D
     } else delete d.dataset.built;
   }
   if(t.type==='station'){ icon = PKW.transit[t.line].icon; sub = rp(PKW.transit[t.line].fare); }
@@ -562,15 +563,18 @@ function drawPicker(){
   const grid = el('div','jobs'), step = g.step;
   g.pending.options.forEach((o,i)=>{
     const cardEl = el('div','job'), j = PKW.jobs.find(j=>o.label.startsWith(`${j.icon} ${j.name} —`));
-    cardEl.append(button(o.label, ()=>{ grid.classList.add('sent'); act('choose',i,step); }, o.hint));
+    // langsung ditutup, tidak menunggu pion selesai berjalan; dibuka lagi kalau perintahnya gagal terkirim
+    cardEl.append(button(o.label, async()=>{ box.hidden = true; if(!await act('choose',i,step)) box.hidden = false; }, o.hint));
     if(j){
       const more = button('ℹ️ Info', ()=>info('job', j.id)); more.className = 'quiet small';
       cardEl.append(more);
     }
     grid.append(cardEl);
   });
-  box.replaceChildren(el('p','meta', state.you===g.current ? 'Pilih satu' : `Pilihkan untuk ${turn.name}`),
+  const sheet = el('div','sheet'); sheet.setAttribute('role','dialog'); sheet.setAttribute('aria-label', g.pending.title);
+  sheet.append(el('span','badge','💼'), el('p','meta', state.you===g.current ? 'Pilih satu' : `Pilihkan untuk ${turn.name}`),
     el('h2',null, g.pending.title), grid);
+  box.replaceChildren(sheet);
 }
 function renderGame(){
   const next = state, mine = run;
@@ -585,6 +589,7 @@ function renderGame(){
 async function draw(mine){
   clearTimeout(autoEnd);
   $('#wardrobe').close(); $('#roomset').close();
+  if(state.game.pending?.type!=='offer') $('#picker').hidden = true;
   const first = !shown || shown.code!==state.code || tokens.length!==state.players.length;
   show('game');
   if(first) buildBoard();
@@ -700,6 +705,13 @@ function drawCenter(prev){
         autoEnd = setTimeout(auto, 4000); }
     }
     stage.append(list);
+  }
+  // pertanyaan dan pilihannya dikumpulkan dalam satu kartu
+  const question = stage.querySelector(':scope>h3');
+  if(question){
+    const ask = el('div','ask'), rest = [];
+    for(let n=question; n; n=n.nextSibling) rest.push(n);
+    ask.append(...rest); stage.append(ask);
   }
 }
 
