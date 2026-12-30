@@ -19,6 +19,16 @@ assert.deepStrictEqual([0,8,16,24].map(i=>med[i].type), ['start','hr','rest','bo
   assert.strictEqual(b.money, -2000000*(1+PKW.settings.debtInterest), 'cicilan penganggur jadi hutang berbunga');
   assert(g.owned[id], 'properti tidak disita');
 }
+{ // dadu kembar: giliran tetap; kalau kena hukuman lewati giliran, tidak
+  const g = PKW.createGame(['A','B'], ()=>0);
+  const end = () => { g.phase='act'; g.pending=null; g.endTurn(); };
+  g.dice=[3,3]; end();
+  assert.deepStrictEqual([g.current, g.phase, g.dice], [0,'roll',null], 'kembar lempar lagi');
+  g.dice=[3,3]; g.players[0].skip=1; end();
+  assert.strictEqual(g.current, 1, 'kembar tapi dihukum');
+  g.dice=[2,5]; end();
+  assert.strictEqual(g.current, 1, 'pemain yang dihukum dilewati');
+}
 {
   const g = PKW.createGame(['A','B'], ()=>0, {target:100e6}), [a] = g.players, id = PKW.properties[0].id, x = PKW.properties[0];
   const next = () => { g.phase='act'; g.pending=null; g.endTurn(); };

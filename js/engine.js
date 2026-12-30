@@ -310,9 +310,12 @@ function createGame(names, rng = Math.random, opt = {}){
     if(!g.pending) return;
     const o = g.pending.options[i]; g.pending=null; o.run();
   };
+  // dadu kembar: boleh lempar lagi, kecuali giliran itu berakhir dengan hukuman lewati giliran
+  g.canAgain = () => !!g.dice && g.dice[0]===g.dice[1] && !me().skip && !me().out;
   g.endTurn = function(){
     if(g.phase!=='act' || g.pending || g.over) return;
     if(reached()) return finish();
+    if(g.canAgain()){ log(`🎲 Dadu kembar! ${me().name} lempar lagi.`); g.phase='roll'; g.dice=null; return; }
     for(;;){
       g.current++;
       if(g.current>=g.players.length){

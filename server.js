@@ -36,10 +36,11 @@ const CHOICES = {
   target:()=>[100e6,250e6,500e6,1000e6],
   startMoney:()=>[...new Set([10e6,15e6,25e6,50e6,PKW.settings.startMoney])],
   maxPlayers:()=>Array.from({length:PKW.settings.maxPlayers-1}, (_,i)=>i+2),
-  events:()=>Object.keys(EVENT_RATE)
+  events:()=>Object.keys(EVENT_RATE),
+  turnTime:()=>[30,60,90]
 };
 const options = room => ({size:'large', months:PKW.settings.totalMonths, finish:'months', target:250e6, startMoney:PKW.settings.startMoney,
-  events:'some', ...room.opt,
+  events:'some', turnTime:60, ...room.opt,
   // admin bisa menurunkan batas setelah room dibuat
   maxPlayers:Math.min(room.opt?.maxPlayers||PKW.settings.maxPlayers, PKW.settings.maxPlayers)});
 
@@ -69,7 +70,7 @@ const db = new DatabaseSync(path.join(DATA,'game.db'));
 db.exec('CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, data TEXT NOT NULL)');
 // acak yang bisa diulang: game dipulihkan dengan memutar ulang langkahnya
 const seeded = a => () => { a = a+0x6D2B79F5|0; let t = Math.imul(a^a>>>15, 1|a); t = t+Math.imul(t^t>>>7, 61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
-const rules = () => crypto.createHash('sha1').update(JSON.stringify(['settings','jobs','properties','transit','tiles','cards','events'].map(k=>PKW[k]))).digest('hex');
+const rules = () => crypto.createHash('sha1').update(JSON.stringify(['settings','jobs','properties','transit','tiles','cards','events'].map(k=>PKW[k]).concat('dadu-kembar'))).digest('hex');
 const apply = (g, m) => m.type==='choose' ? g.choose(m.index) : m.type==='roll' ? g.roll() : m.type==='finish' ? g.finish() : m.type==='sell' ? g.sell(m.id) : g.endTurn();
 function newGame(room){
   const o = options(room);
@@ -103,6 +104,43 @@ function restore(){
   }catch(e){ console.error('data room gagal dimuat:', e.message); }
 }
 
+// ---------- batas waktu & auto pilot ----------
+// disimpan terpisah dari room supaya tidak ikut ditulis ke database
+const clocks = new Map(); // kode room -> {room, step, timer, deadline, auto (nomor pemain yang dijalankan otomatis)}
+const AUTO_DELAY = 5000;  // jeda antar langkah auto pilot
+function stopClock(code){ clearTimeout(clocks.get(code)?.timer); clocks.delete(code); }
+// dipanggil tiap keadaan disiarkan; hitungan hanya diulang kalau ada langkah baru
+function arm(room){
+  const g = room.game, old = clocks.get(room.code);
+  // tanpa pemain terhubung, game tidak boleh jalan sendiri
+  if(!g || g.over || !room.players.some(p=>p.streams.size)) return stopClock(room.code);
+  const step = room.moves.length;
+  if(old?.room===room && old.game===g && old.step===step) return;
+  clearTimeout(old?.timer);
+  const auto = old?.game===g && old.auto===g.current ? old.auto : null;
+  // waktu tambahan untuk animasi dadu dan pion berjalan
+  const walking = room.moves.at(-1)?.type==='roll' && g.dice ? 3000 + (g.dice[0]+g.dice[1])*750 : 0;
+  const wait = (auto===null ? options(room).turnTime*1000 : AUTO_DELAY) + walking;
+  const clock = {room, game:g, step, auto, deadline:Date.now()+wait};
+  clock.timer = setTimeout(()=>autoPlay(clock), wait);
+  clock.timer.unref();
+  clocks.set(room.code, clock);
+}
+// waktu habis: pilihan terakhir selalu yang paling aman (lewati / tolak / tidak naik / OK)
+function autoPlay(clock){
+  const {room} = clock, g = room.game;
+  if(clocks.get(room.code)!==clock || rooms.get(room.code)!==room || g!==clock.game || room.moves.length!==clock.step) return;
+  clock.auto = g.current;
+  const move = g.pending ? {type:'choose', index:g.pending.options.length-1} : {type:g.phase==='roll' ? 'roll' : 'end'};
+  try{ perform(room, move); }catch(e){ console.error('auto pilot gagal:', e); }
+}
+function perform(room, move){
+  apply(room.game, move);
+  room.moves.push(move);
+  if(room.game.over) room.endedAt = Date.now();
+  broadcast(room);
+}
+
 // pemimpin = pemain terhubung pertama; dia yang menjalankan giliran pemain terputus
 const lead = room => room.players.findIndex(p=>p.streams.size);
 
@@ -112,10 +150,13 @@ function view(room, me){
     rev:admin.rev(), name:room.name, code:room.code, passcode:room.passcode, you:room.players.indexOf(me), lead:lead(room), addresses:addresses(), options:options(room),
     // lama main dihitung server, supaya jam perangkat pemain tidak berpengaruh
     elapsed: g ? (room.endedAt||Date.now())-room.startedAt : 0,
+    // sisa waktu dikirim sebagai selisih, supaya jam perangkat tidak berpengaruh
+    timeLeft: clocks.has(room.code) ? Math.max(0, clocks.get(room.code).deadline-Date.now()) : null,
+    auto: clocks.get(room.code)?.auto ?? null,
     players: room.players.map((p,i)=>({name:p.name, look:p.look, online:p.streams.size>0, ...(g && {
       money:g.players[i].money, pos:g.players[i].pos, job:g.players[i].job, hearts:g.players[i].hearts, out:g.players[i].out})})),
     game: g && {
-      step:room.moves.length, month:g.month, months:g.months, target:g.target, inflation:g.inflation(), event:g.event && {icon:g.event.icon, title:g.event.title, text:g.event.text}, current:g.current, phase:g.phase, over:g.over, dice:g.dice, log:g.log.slice(0,30),
+      step:room.moves.length, month:g.month, months:g.months, target:g.target, inflation:g.inflation(), event:g.event && {icon:g.event.icon, title:g.event.title, text:g.event.text}, current:g.current, phase:g.phase, over:g.over, dice:g.dice, again:g.canAgain(), log:g.log.slice(0,30),
       pending: g.pending && {title:g.pending.title, type:g.pending.type, deck:g.pending.deck, by:g.pending.by, options:g.pending.options.map(o=>({label:o.label, hint:o.hint}))},
       owned: Object.fromEntries(Object.entries(g.owned).map(([id,o])=>[id,{...o, rent:g.rentOf(id), sell:g.sellPrice(id)}])),
       ranking: g.over ? g.ranking().map(r=>({name:r.player.name, worth:r.worth})) : null
@@ -125,6 +166,7 @@ function view(room, me){
 function broadcast(room){
   room.touched = Date.now();
   save();
+  arm(room);
   for(const p of room.players) for(const res of p.streams) res.write(`data: ${JSON.stringify(view(room,p))}\n\n`);
 }
 
@@ -246,10 +288,10 @@ const api = {
     if(body.type==='sell') need(g.canSell(str(body.id)), 'Properti ini tidak bisa dijual sekarang.');
     if(body.type==='choose') need(g.pending && Number.isInteger(body.index) && g.pending.options[body.index], 'Pilihan tidak valid.');
     const move = {type:body.type, ...(body.type==='choose' && {index:body.index}), ...(body.type==='sell' && {id:str(body.id)})};
-    apply(g, move);
-    room.moves.push(move);
-    if(g.over) room.endedAt = Date.now();
-    broadcast(room);
+    // pemain sudah kembali memencet sendiri: auto pilot dimatikan
+    const clock = clocks.get(room.code);
+    if(clock) clock.auto = null;
+    perform(room, move);
     return {};
   }
 };

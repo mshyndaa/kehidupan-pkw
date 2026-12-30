@@ -138,6 +138,7 @@ const CARDS = {
     return {color:'#f6d365', icon:'📅', kind:'Aturan', name:'Gaji & waktu',
       rows:[
         ['Satu bulan', `${S.turnsPerMonth} giliran per pemain`],
+        ['Dadu kembar', 'lempar sekali lagi'],
         ['Gajian', 'tiap akhir bulan'],
         ['THR', `bulan ${S.thrMonth}, ${S.thrMultiplier}× gaji`],
         ['Bonus', `bulan ${S.bonusMonth}, ${S.bonusMultiplier}× gaji`],
