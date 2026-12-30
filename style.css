@@ -36,6 +36,15 @@ button.main{font-size:18px;padding:14px 28px;background:linear-gradient(135deg,#
 .token .avatar{width:28px;height:28px;font-size:17px}
 .token.moving{z-index:4;transition:none}
 .token.moving .avatar{box-shadow:0 12px 16px #0008}
+/* kaki pion, hanya muncul saat berjalan */
+.legs{position:absolute;inset:0;display:none}
+.legs i{position:absolute;top:82%;left:24%;width:18%;height:48%;border-radius:99px;background:#27324a;box-shadow:0 0 0 1px #fff;transform-origin:50% 0;animation:stride .46s ease-in-out infinite alternate}
+.legs i::after{content:"";position:absolute;bottom:-1px;left:-20%;width:150%;height:28%;border-radius:99px;background:#7c2d12}
+.legs i+i{left:58%;animation-direction:alternate-reverse}
+.token.walking .legs{display:block}
+.token.walking .avatar{animation:waddle .46s ease-in-out infinite alternate}
+@keyframes stride{from{rotate:38deg}to{rotate:-38deg}}
+@keyframes waddle{0%{rotate:-9deg;translate:0 0}50%{translate:0 -3px}100%{rotate:9deg;translate:0 0}}
 
 #center{grid-area:2/2/11/11;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:8px;text-align:center;padding:16px;overflow:auto;min-height:0;border-radius:18px;background:radial-gradient(circle at 50% 30%,#ffffff1f,#ffffff08)}
 #center h1{margin:0;font-size:clamp(22px,3.6vh,40px);background:linear-gradient(90deg,#fbbf24,#e8b84a,#f6d365,#fbbf24);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 8s linear infinite}
@@ -65,11 +74,6 @@ button.main{font-size:18px;padding:14px 28px;background:linear-gradient(135deg,#
 #center:has(.drawn)>h1,#center:has(.drawn) .dice,#center:has(.drawn) .stage>.avatar{display:none}
 
 aside{flex:1;min-width:250px}
-.player{background:#ffffff12;border:1px solid #ffffff1f;border-left:6px solid var(--owner);border-radius:14px;padding:10px 12px;margin-bottom:10px;display:grid;gap:2px;transition:transform .25s,box-shadow .25s,opacity .3s}
-.player.active{background:#ffffff22;transform:translateX(-4px) scale(1.02);box-shadow:0 0 0 2px var(--owner),0 8px 24px #0006}
-.player.out{opacity:.4;filter:grayscale(1)}
-.money{font-size:20px;font-weight:800;color:#fde68a}
-.desc{opacity:.6}
 .player.gain{animation:gain 1s ease-out}.player.loss{animation:loss .6s ease-out}
 .float{position:fixed;z-index:20;pointer-events:none;font-weight:800;font-size:20px;text-shadow:0 2px 6px #000c;animation:float 1.8s ease-out forwards}
 .float.plus{color:#4ade80}.float.minus{color:#fb7185}
@@ -113,15 +117,54 @@ button.main.countdown{background:linear-gradient(90deg,#ffffff55,#ffffff55) left
 @keyframes glint{0%{background-position:150% 0,0 0}45%,100%{background-position:-50% 0,0 0}}
 @keyframes swipe{55%,100%{left:130%}}
 
+/* panggung papan: perspektif dan pemotongan saat kamera mendekat */
+#stage{width:min(calc(100vh - 28px),100%);min-width:min(600px,100%);aspect-ratio:1;perspective:2600px}
+#stage.zoomed{overflow:hidden;border-radius:20px}
+#board{width:100%;min-width:0;--tilt:0deg;--fit:1;transform:rotateX(calc(var(--tilt) + var(--rx,0deg))) rotateY(var(--ry,0deg)) scale(calc(var(--fit)*var(--zoom,1))) translate(var(--px,0px),var(--py,0px));transition:transform .45s cubic-bezier(.3,.7,.3,1)}
 @media (min-width:900px){
-  #game{perspective:1800px}
-  #board{transform:rotateX(17deg) scale(.95);transform-origin:50% 60%;transform-style:preserve-3d;margin-top:-20px;background:linear-gradient(160deg,#2a2316,#100e0a);box-shadow:0 14px 0 #6b5318,0 40px 60px #000b,inset 0 0 0 1px #ffffff2e}
+  #board{--tilt:17deg;--fit:.92;transform-style:preserve-3d;background:linear-gradient(160deg,#2a2316,#100e0a);box-shadow:0 14px 0 #6b5318,0 40px 60px #000b,inset 0 0 0 1px #ffffff2e}
+  #stage.zoomed #board{--tilt:10deg}
   .token{transform-style:preserve-3d}
-  .token .avatar{transform:rotateX(-17deg) translateY(-7px);box-shadow:0 8px 8px #0008}
+  .token .avatar,.legs{transform:translateZ(24px) rotateX(calc(-1*var(--tilt))) translateY(-7px)}
+  .token .avatar{box-shadow:0 8px 8px #0008}
 }
-.tile{box-shadow:0 4px 0 #b8943a,0 6px 8px #0006}
-.tile.owned{box-shadow:inset 0 0 0 3px var(--owner),0 4px 0 var(--owner),0 0 12px var(--owner)}
-.tile.here{box-shadow:0 0 0 3px #fbbf24,0 4px 0 #b45309,0 0 22px #fbbf24}
+/* penanda pion yang sedang giliran */
+.token.turn::before{content:"";position:absolute;left:50%;top:-22px;margin-left:-7px;border:7px solid transparent;border-top:10px solid #fde047;filter:drop-shadow(0 2px 2px #000a);transform:translateZ(30px);animation:hop .8s ease-in-out infinite}
+@keyframes hop{50%{translate:0 -6px}}
+
+/* kotak */
+.tile{--top:#fffdf6;--bottom:#eadfbd;background:linear-gradient(165deg,var(--top),var(--bottom));border:1px solid #ffffff99;border-radius:10px;box-shadow:inset 0 1px 0 #fff9,inset 0 -3px 6px #0002,0 4px 0 #9c7a2e,0 7px 10px #0009;transition:box-shadow .3s,transform .2s,filter .3s}
+.tile::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,#ffffff8c 50%,transparent 65%) 130% 0/260% 100% no-repeat}
+.tile:hover{transform:translateZ(16px) scale(1.12);z-index:2;filter:brightness(1.08) saturate(1.15)}
+.tile:hover::after{background-position:-40% 0;transition:background-position .6s}
+.tile .ic{filter:drop-shadow(0 3px 2px #0005);transition:transform .2s}
+.tile:hover .ic{transform:translateY(-2px) scale(1.15)}
+.tile b{padding:0 2px}
+.tile .sub:not(:empty){opacity:1;margin-top:2px;padding:0 6px;border-radius:99px;background:#0000001a;font-weight:700;white-space:nowrap}
+
+.tile.property{--bottom:color-mix(in srgb,var(--group) 26%,#fffaf0)}
+.tile.property i{height:24%;background:linear-gradient(180deg,color-mix(in srgb,var(--group),#fff 30%),var(--group));border-bottom:2px solid #ffffffb3}
+.tile.property .ic{position:relative;font-size:1.6em}
+.tile.property .sub{color:#fff;background:color-mix(in srgb,var(--group),#000 35%)}
+.tile.owned{--top:color-mix(in srgb,var(--owner) 18%,#fff);--bottom:color-mix(in srgb,var(--owner) 52%,#fff)}
+
+/* kotak khusus: warna pekat, tulisan putih */
+.tile.station,.tile.card,.tile.fee,.tile.hospital,.tile.start,.tile.hr,.tile.rest,.tile.boss{color:#fff;text-shadow:0 1px 3px #000a;border-color:#ffffff55}
+.tile.mrt{--top:#3b82f6;--bottom:#1e2a78}
+.tile.lrt{--top:#14b8a6;--bottom:#0f4c5c}
+.tile.krl{--top:#f43f5e;--bottom:#6b1030}
+.tile.nasib{--top:#22c55e;--bottom:#065f46}
+.tile.tugas{--top:#f59e0b;--bottom:#92400e}
+.tile.penalti{--top:#ef4444;--bottom:#7f1d1d}
+.tile.wild{--top:#d946ef;--bottom:#4c1d95}
+.tile.fee{--top:#64748b;--bottom:#1e293b}
+.tile.hospital{--top:#fb7185;--bottom:#9f1239}
+.tile.start,.tile.hr,.tile.rest,.tile.boss{--top:#3b2f63;--bottom:#0f0b1f;color:#fde68a;border:2px solid #f6d365}
+
+.tile.owned{box-shadow:inset 0 0 0 3px var(--owner),0 4px 0 var(--owner),0 0 14px var(--owner)}
+.tile.here{box-shadow:0 0 0 3px #fde047,0 4px 0 #b45309,0 0 22px #fbbf24;animation:spotlight 1.4s ease-in-out infinite;z-index:1}
+.tile.step{transform:scale(.9);filter:brightness(1.3) saturate(1.5)}
+@keyframes spotlight{50%{box-shadow:0 0 0 4px #fff7ae,0 4px 0 #b45309,0 0 34px 6px #fbbf24}}
 #center{box-shadow:inset 0 4px 24px #0006}
 button.main,#opening button{box-shadow:0 6px 0 #8a6212,0 12px 24px #0008}
 
@@ -254,7 +297,6 @@ body:has(#game:not([hidden])) #settings,body:has(#lobby:not([hidden])) #settings
 .event{max-width:340px;padding:6px 14px;border-radius:12px;font-weight:700;color:#fde68a;background:#f6d3651f;border:1px solid #f6d36555}
 .event small{display:block;font-weight:400;color:#f7f5ec;opacity:.8}
 #center:has(.drawn) .event{display:none}
-.due{color:#fdba74}
 
 @keyframes rise{from{opacity:0;translate:0 10px}}
 @keyframes bob{50%{transform:translateY(-6px)}}
@@ -306,16 +348,16 @@ body:has(#game:not([hidden])) #settings,body:has(#lobby:not([hidden])) #settings
 @media (min-width:1400px) and (min-height:1000px){#lobby{zoom:1.2;min-height:calc(100vh / 1.2)}}
 
 /* jendela pendek dan HP: papan ikut lebar layar, tidak terpotong */
-#board{min-width:min(600px,100%)}
-@media (min-width:900px) and (max-height:640px){#board{min-width:0}}
+@media (min-width:900px) and (max-height:640px){#stage{min-width:0}}
 @media (max-width:700px){
   #game{padding:6px;gap:10px}
-  #board{width:100%;gap:2px;padding:3px}
+  #stage{width:100%}
+  #board{gap:2px;padding:3px}
   .tile{font-size:8px;padding:5px 0 0;border-radius:4px}
   .tile i{height:4px}
   .tile b,.tile .sub{display:none}
   .tile .ic{font-size:14px}
-  .tile.property::after{content:"🏢";font-size:13px}
+  .tile.property .ic{font-size:12px}
   .token,.token .avatar{width:18px;height:18px}
   #center{padding:6px;gap:5px}
   #center h1,#center .meta,#center .stage>.avatar{display:none}
@@ -346,10 +388,42 @@ body:has(#home:not([hidden])){display:flex;flex-direction:column;padding:56px 0}
 #home.panel.creator{margin:auto;width:min(440px,100% - 24px);flex:none}
 @media (min-width:1800px) and (min-height:950px){#home.panel.creator{zoom:1.15}}
 
-/* 7-8 pemain: kartu ringkas berjajar supaya semua terlihat */
-#players.crowded{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;align-items:start}
-#players.crowded .player{margin:0;padding:8px 10px;min-width:0}
-#players.crowded .desc{display:none}
+/* profil pemain: pemain lain di kiri tengah, diri sendiri di kiri bawah */
+#stage{order:-1}
+#dock{display:flex;flex-direction:column;gap:10px;min-width:0;flex-basis:100%}
+#players{display:flex;flex-direction:column;justify-content:safe center;gap:9px;flex:1;min-height:0;overflow:auto;padding:4px 6px}
+#me{padding:0 6px 6px}
+@media (min-width:900px){
+  #game{display:grid;grid-template-columns:clamp(220px,17vw,290px) minmax(0,calc(100vh - 28px)) minmax(220px,1fr)}
+  #stage{order:0;min-width:0}
+  #dock{height:calc(100vh - 28px)}
+}
+.player{position:relative;display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;flex:none;padding:8px 12px 8px 10px;color:#1d2140;background:#fff;border:3px solid #1d2140;border-left:9px solid var(--owner);border-radius:18px;box-shadow:0 4px 0 #0007;transition:translate .25s,box-shadow .25s,opacity .3s}
+.player:hover{translate:4px 0}
+.player.active{border-color:#f6b81f;border-left-color:var(--owner);box-shadow:0 4px 0 #8a6212,0 0 20px #fbbf24aa}
+.player.off{opacity:.6}
+.player.out{opacity:.45;filter:grayscale(1)}
+.face-col{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.face-col .avatar{width:44px;height:44px;border:2px solid #1d2140;box-shadow:none}
+.job{max-width:100%;padding:1px 6px;border-radius:7px;background:var(--owner);color:#fff;text-shadow:0 1px 2px #000c;font-size:10px;font-weight:800;line-height:1.3;text-align:center;overflow-wrap:anywhere}
+.offline{position:absolute;top:-4px;padding:0 6px;border-radius:99px;background:#5b647a;color:#fff;font-size:9px;font-weight:800}
+.player .who{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.player .who b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.money{font-size:19px;font-weight:900;color:#0f8a5f;white-space:nowrap}
+.money.minus{color:#dc2646}
+.pill{padding:1px 9px;border-radius:99px;border:1px solid #1d214033;background:#eef0f7;font-size:12px;font-weight:800}
+.player .hearts{align-self:start;font-size:16px;font-weight:900;color:#dc2646;letter-spacing:0;white-space:nowrap}
+
+/* kartu properti di atas profil sendiri */
+#hand{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;flex:none;max-height:36vh;overflow-y:auto;padding:8px 6px 4px;scrollbar-width:thin}
+#hand:empty{display:none}
+.deed{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 4px 6px;overflow:hidden;text-align:center;color:#1d2140;background:#fff;border:3px solid #1d2140;border-radius:13px;box-shadow:-3px 3px 8px #0007;transition:translate .2s}
+.deed:hover,.deed:focus-visible{translate:0 -7px;z-index:1}
+.deed .top{align-self:stretch;margin:0 -4px;padding:2px;background:var(--group);font-size:18px}
+.deed b{display:grid;place-items:center;min-height:30px;font-size:11px;line-height:1.2}
+.deed .lv{padding:0 7px;border-radius:99px;background:#1d2140;color:#fde047;font-size:10px;font-weight:800}
+.deed small{font-size:10px;font-weight:800;color:#0f8a5f}
+.deed small.owing{color:#b45309}
 
 /* tanda "?" dengan balon penjelasan */
 .tipbox{position:relative}

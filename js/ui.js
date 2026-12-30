@@ -366,10 +366,14 @@ let layout = [];
 function fillTile(d, t, i){
   d.replaceChildren();
   d.style.removeProperty('--owner'); d.classList.remove('owned');
+  if(t.type==='card') d.classList.add(t.deck);
+  if(t.type==='station') d.classList.add(t.line);
   let icon='', name=t.name, sub='';
   if(t.type==='property'){
     const x = PKW.properties.find(p=>p.id===t.id), o = state.game.owned[t.id];
-    const bar = el('i'); bar.style.background = PKW.groups[x.group].color; d.append(bar);
+    d.style.setProperty('--group', PKW.groups[x.group].color); d.append(el('i'));
+    // bangunannya membesar mengikuti level properti
+    icon = !o ? '🏙️' : o.level>1 ? '🏬' : o.level ? '🏢' : '🏠';
     name = x.name; sub = o ? `${o.debt?'🧾':''}sewa ${rp(o.rent)} ${'★'.repeat(o.level)}` : rp(x.price*state.game.inflation);
     if(o){ d.classList.add('owned'); d.style.setProperty('--owner', state.players[o.owner].look.color); }
   }
@@ -401,7 +405,8 @@ function buildBoard(){
   });
   tokens = state.players.map(p=>{
     const k = el('div','token'), a = avatar(p.look);
-    k.append(a); k.title = p.name; board.append(k); return k;
+    const legs = el('span','legs'); legs.append(el('i'), el('i'));
+    k.append(legs, a); k.title = p.name; board.append(k); return k;
   });
 }
 
@@ -426,23 +431,63 @@ function placeTokens(players){
 async function moveToken(n, from, to, players, steps){
   const tk = tokens[n], lift = tiles[0].offsetHeight*.45;
   tk.classList.add('moving');
-  const go = async (a, b, ms, up, big) => {
+  if(follow){ focusTile(from); await sleep(350); }
+  const go = async (a, b, ms, up, big, walk) => {
+    const size = walk ? big : 1; // saat jalan ukurannya tetap, saat terbang membesar di tengah
     const mid = {x:(a.x+b.x)/2, y:(a.y+b.y)/2};
-    const anim = tk.animate([{transform:at(a)}, {transform:at(mid,up,big)}, {transform:at(b)}], {duration:ms, easing:'ease-in-out'});
-    tk.style.transform = at(b);
+    const anim = tk.animate([{transform:at(a,0,size)}, {transform:at(mid,up,big)}, {transform:at(b,0,size)}], {duration:ms, easing:walk ? 'linear' : 'ease-in-out'});
+    tk.style.transform = at(b,0,size);
     await anim.finished.catch(()=>{});
   };
   let prev = spot(n, from, players.map((p,i)=>i===n?{...p,pos:from}:p));
-  if(steps){ // lompat satu kotak demi satu kotak
+  if(steps){ // jalan kaki satu kotak demi satu kotak
+    tk.classList.add('walking');
     for(let k=1;k<=steps;k++){
       const i = (from+k)%tiles.length, next = spot(n, i, players.map((p,j)=>j===n?{...p,pos:i}:p));
-      await go(prev, next, 210, lift, 1.25);
+      focusTile(i);
+      await go(prev, next, follow ? 460 : 360, lift*.12, 1.4, true);
       tiles[i].classList.add('step'); setTimeout(()=>tiles[i].classList.remove('step'), 400);
       prev = next;
     }
-  } else await go(prev, spot(n,to,players), 900, lift*3, 1.7); // naik kendaraan: terbang
+    tk.classList.remove('walking');
+    tk.style.transform = at(prev);
+  } else { focusTile(to); await go(prev, spot(n,to,players), 900, lift*3, 1.7); } // naik kendaraan: terbang
+  if(follow) await sleep(700); // berhenti sebentar di kotak tujuan
   tk.classList.remove('moving');
 }
+
+// ---------- kamera ----------
+// 'follow': papan mendekat ke pion yang sedang jalan, lalu kembali utuh supaya tombol di tengah terlihat
+let follow = localStorage.getItem('pkwcam')!=='full', unclip;
+function focusTile(i){
+  if(!follow) return;
+  const board = $('#board'), t = tiles[i], zoom = 1.9;
+  const pan = (from, size, full) => { const max = full/2*(1-1/zoom)*1.2; return Math.max(-max, Math.min(max, full/2 - from - size/2)); };
+  clearTimeout(unclip); $('#stage').classList.add('zoomed');
+  board.style.setProperty('--zoom', zoom);
+  board.style.setProperty('--px', pan(t.offsetLeft, t.offsetWidth, board.offsetWidth)+'px');
+  board.style.setProperty('--py', pan(t.offsetTop, t.offsetHeight, board.offsetHeight)+'px');
+}
+function overview(){
+  for(const v of ['--zoom','--px','--py']) $('#board').style.removeProperty(v);
+  // potongan tepi baru dilepas setelah papan selesai mengecil
+  clearTimeout(unclip); unclip = setTimeout(()=>$('#stage').classList.remove('zoomed'), 600);
+}
+function drawCamButton(){
+  $('#cam').textContent = follow ? '🎥 Ikuti pemain' : '🗺️ Papan penuh';
+  $('#cam').title = 'Ganti tampilan kamera';
+}
+// papan ikut miring mengikuti kursor
+function tilt(x, y){
+  $('#board').style.setProperty('--rx', (-y*4)+'deg');
+  $('#board').style.setProperty('--ry', (x*5)+'deg');
+}
+$('#stage').addEventListener('pointermove', e=>{
+  if(e.pointerType!=='mouse' || calm.matches) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  tilt((e.clientX-r.left)/r.width-.5, (e.clientY-r.top)/r.height-.5);
+});
+$('#stage').addEventListener('pointerleave', ()=>tilt(0,0));
 
 // ---------- dadu 3D ----------
 const PIPS = {1:[5],2:[1,9],3:[1,5,9],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]};
@@ -491,7 +536,7 @@ function confetti(){
 
 // ---------- alur tampilan: keadaan baru diputar berurutan ----------
 let autoEnd;
-function resetGame(){ $('#info').close(); run++; shown=null; clearTimeout(autoEnd); $('#picker').hidden = $('#banner').hidden = true; }
+function resetGame(){ $('#info').close(); overview(); run++; shown=null; clearTimeout(autoEnd); $('#picker').hidden = $('#banner').hidden = true; }
 function banner(t){
   const b = $('#banner'); b.textContent = t; b.hidden = false;
   clearTimeout(banner.t); banner.t = setTimeout(()=>b.hidden=true, 1600);
@@ -547,6 +592,7 @@ async function draw(mine){
       await moveToken(n, from, p.pos, state.players, dist<=12 ? dist : 0);
     }
     if(mine!==run) return;
+    overview();
   }
   $('#center').classList.remove('busy');
   shown = state;
@@ -555,6 +601,7 @@ async function draw(mine){
     tiles[i].classList.toggle('here', !g.over && state.players[g.current].pos===i);
   });
   placeTokens(state.players);
+  tokens.forEach((tk,n)=>tk.classList.toggle('turn', !g.over && n===g.current));
   drawCenter(prev);
   drawPlayers(prev);
   drawPicker();
@@ -636,27 +683,39 @@ function drawCenter(prev){
   }
 }
 
+// kartu ringkas; rincian lengkapnya muncul saat diklik
+function playerCard(p, n){
+  const g = state.game, card = el('div','player'+(n===g.current&&!g.over?' active':'')+(p.out?' out':'')+(p.online?'':' off'));
+  card.style.setProperty('--owner', p.look.color);
+  const j = jobInfo(p.job), count = Object.values(g.owned).filter(o=>o.owner===n).length;
+  const face = el('div','face-col');
+  face.append(avatar(p.look), el('span','job', j ? `${j.icon} ${j.name}` : '🛋️ Nganggur'));
+  if(!p.online) face.append(el('span','offline','OFFLINE'));
+  const hearts = el('span','hearts',`❤️ ${Math.max(0,p.hearts)}`);
+  hearts.title = `Kesehatan ${p.hearts}/${PKW.settings.maxHearts}`;
+  const own = el('span','pill',`🏠 ${count}`); own.title = 'Jumlah properti';
+  const who = el('div','who');
+  who.append(el('b',null, p.name+(n===state.you?' (kamu)':'')), el('span','money'+(p.money<0?' minus':''), p.out?'Bangkrut':rp(p.money)), own);
+  card.append(face, who, hearts);
+  card.title = 'Lihat rincian '+p.name;
+  return clickable(card, ()=>info('player', n));
+}
+// kartu properti milik sendiri
+function handCard(id, o){
+  const x = PKW.properties.find(q=>q.id===id), months = PKW.settings.cicilanMonths;
+  const card = el('div','deed'); card.style.setProperty('--group', PKW.groups[x.group].color);
+  const paid = o.debt ? Math.max(0, months - Math.ceil(o.debt/o.monthly)) : months;
+  card.append(el('span','top', o.level>1 ? '🏬' : o.level ? '🏢' : '🏠'), el('b',null,x.name),
+    el('span','lv',`${'★'.repeat(o.level)} Lv${o.level}`), el('small', o.debt?'owing':'', o.debt ? `Cicilan ${paid}/${months}` : 'Lunas'));
+  card.title = `${x.name} · sewa ${rp(o.rent)}`;
+  return clickable(card, ()=>info('property', id));
+}
 function drawPlayers(prev){
   const g = state.game;
-  const cards = state.players.map((p,n)=>{
-    const card = el('div','player'+(n===g.current&&!g.over?' active':'')+(p.out?' out':''));
-    card.style.setProperty('--owner', p.look.color);
-    const j = jobInfo(p.job);
-    const max = PKW.settings.maxHearts;
-    const hearts = el('span','hearts','❤️'.repeat(Math.max(0,p.hearts))+'🖤'.repeat(Math.max(0,max-p.hearts)));
-    hearts.title = `Kesehatan ${p.hearts}/${max}`;
-    const head = el('div','row'); head.append(avatar(p.look), el('b',null, p.name + (n===state.you?' (kamu)':'') + (p.online?'':' ⚠️')));
-    const work = el('small',null, j ? `${j.icon} ${j.name} · ${rp(j.salary)}/bln ⓘ` : '🛋️ Nganggur');
-    if(j) clickable(work, ()=>info('job', p.job));
-    card.append(head, el('span','money',p.out?'Bangkrut':p.money<0?`Hutang ${rp(-p.money)}`:rp(p.money)), hearts, work,
-      el('small','desc', j ? j.desc : ''));
-    clickable(card, ()=>info('player', n));
-    const due = Object.values(g.owned).reduce((s,o)=>s + (o.owner===n && o.debt ? Math.min(o.monthly,o.debt) : 0), 0);
-    if(due) card.append(el('small','due',`🧾 Cicilan ${rp(due)}/bln`));
-    return card;
-  });
-  $('#players').classList.toggle('crowded', cards.length>6);
-  $('#players').replaceChildren(...cards);
+  const cards = state.players.map(playerCard);
+  $('#players').replaceChildren(...cards.filter((c,n)=>n!==state.you));
+  $('#me').replaceChildren(...cards.filter((c,n)=>n===state.you));
+  $('#hand').replaceChildren(...Object.entries(g.owned).filter(([,o])=>o.owner===state.you).map(([id,o])=>handCard(id,o)));
   if(prev) state.players.forEach((p,n)=>{ const diff = p.money - prev.players[n].money; if(diff) floatMoney(cards[n], diff); });
   $('#log').replaceChildren(...g.log.map(t=>el('li',null,t)));
 }
@@ -680,6 +739,12 @@ $('#roomset').onclick = e => { if(e.target===e.currentTarget) e.currentTarget.cl
 $('#set-name').onchange = e => call('settings', {...session, roomName:e.target.value});
 $('#finish').onclick = askFinish;
 $('#book').onclick = () => info('book');
+$('#cam').onclick = () => {
+  follow = !follow; localStorage.setItem('pkwcam', follow ? 'follow' : 'full');
+  if(!follow) overview();
+  drawCamButton();
+};
+drawCamButton();
 // klik di luar kotak juga menutup
 $('#wardrobe').onclick = e => { if(e.target===e.currentTarget) e.currentTarget.close(); };
 // kolom isian baru muncul setelah memilih jadi host atau gabung

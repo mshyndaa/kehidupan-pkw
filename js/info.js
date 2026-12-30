@@ -105,23 +105,29 @@ const CARDS = {
   player(n){
     const p = state.players[n], j = jobInfo(p.job), S = PKW.settings;
     const mine = Object.entries(state.game.owned).filter(([,o])=>o.owner===+n);
-    const worth = mine.reduce((s,[id,o])=>{
+    const assets = mine.reduce((s,[id,o])=>{
       const x = PKW.properties.find(q=>q.id===id);
-      return s + Math.max(0, Math.round((x.price + x.upgrade*o.level)*state.game.inflation) - o.debt);
-    }, p.money);
+      return s + Math.round((x.price + x.upgrade*o.level)*state.game.inflation);
+    }, 0);
+    const owing = mine.reduce((s,[,o])=>s + o.debt, 0);
     const due = mine.reduce((s,[,o])=>s + (o.debt ? Math.min(o.monthly,o.debt) : 0), 0);
     return {color:p.look.color, icon:'🧑', kind:'Pemain', name:p.name,
       rows:[
-        [p.money<0 ? 'Hutang' : 'Uang', p.out ? 'Bangkrut' : rp(Math.abs(p.money))],
-        ['Total kekayaan', rp(p.out ? 0 : worth)],
-        ['Kesehatan', `${p.hearts}/${S.maxHearts} ❤️`],
-        ['Cicilan per bulan', rp(due)]
+        ['Uang', p.out ? 'Bangkrut' : rp(Math.max(0,p.money))],
+        ['Utang', rp(Math.max(0,-p.money))],
+        ['Nilai properti', rp(assets)],
+        ['Sisa cicilan', rp(owing)],
+        ['Total kekayaan', rp(p.out ? 0 : p.money + assets - owing)],
+        ['Cicilan per bulan', rp(due)],
+        ['Gaji per bulan', rp(j ? j.salary : 0)],
+        ['Jumlah properti', mine.length],
+        ['Kesehatan', `${p.hearts}/${S.maxHearts} ❤️`]
       ],
       list:['Pekerjaan & properti', [
         ...(j ? [[`${j.icon} ${j.name}`, 'job', p.job]] : [['🛋️ Nganggur', 'rules']]),
-        ...mine.map(([id])=>[`🏢 ${PKW.properties.find(q=>q.id===id).name}`, 'property', id])
+        ...mine.map(([id,o])=>[`🏢 ${PKW.properties.find(q=>q.id===id).name} · Lv${o.level} · ${o.debt ? 'sisa '+rp(o.debt) : 'lunas'}`, 'property', id])
       ]],
-      note:'Kalau ❤️ habis, kamu dirawat di RSPI: bayar biaya berobat dan lewati 1 giliran. Pemenang dihitung dari total kekayaan.'};
+      note:'Total kekayaan = uang - utang + nilai properti - sisa cicilan. Kalau ❤️ habis, kamu dirawat di RSPI dan lewati 1 giliran.'};
   },
   event(){
     const e = state.game.event;
